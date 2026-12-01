@@ -12,6 +12,52 @@ export function createSailTimelineStore(sql: Sql) {
         )[0]?.ready === true
       );
     },
+    async projectTrips(owner: string, assetId: string) {
+      const [asset] = await sql<{ trips: unknown[] }[]>`
+        SELECT COALESCE((
+          SELECT jsonb_agg(trip.record ORDER BY trip.departure, trip.title, trip.id)
+          FROM (
+            SELECT v.id, v.title, v.departure_from AS departure, jsonb_build_object(
+              'id', v.id,
+              'title', v.title,
+              'departurePort', NULLIF(v.departure_port, ''),
+              'arrivalPort', NULLIF(v.arrival_port, ''),
+              'departureFrom', v.departure_from,
+              'departureTo', v.departure_to,
+              'arrivalEstimate', v.arrival_estimate,
+              'timingNote', NULLIF(v.timing_note, ''),
+              'status', v.status,
+              'published', v.published,
+              'crewNeeded', av.crew_needed,
+              'passengerPlaces', av.passenger_places,
+              'roster', COALESCE((
+                SELECT jsonb_agg(jsonb_build_object(
+                  'name', p.full_name,
+                  'role', p.role,
+                  'response', CASE
+                    WHEN p.status = 'accepted' AND p.accepted_revision = v.revision THEN 'confirmed'
+                    WHEN p.status = 'accepted' THEN 'needs_reconfirmation'
+                    WHEN p.status = 'declined' THEN 'declined'
+                    WHEN p.token_hash IS NULL THEN 'draft'
+                    WHEN p.token_expires_at <= now() THEN 'expired'
+                    ELSE 'awaiting_response'
+                  END
+                ) ORDER BY p.created_at, p.id)
+                FROM sail_participants p
+                WHERE p.voyage_id = v.id AND p.status <> 'cancelled'
+              ), '[]'::jsonb)
+            ) AS record
+            FROM sail_voyages v
+            LEFT JOIN sail_availability av ON av.voyage_id = v.id AND av.owner_id = v.owner_id
+            WHERE v.asset_id = a.id AND v.owner_id = a.owner_id
+              AND v.status IN ('planning', 'ready', 'underway')
+          ) trip
+        ), '[]'::jsonb) AS trips
+        FROM assets a
+        WHERE a.id = ${assetId} AND a.owner_id = ${owner}
+      `;
+      return asset?.trips ?? null;
+    },
     async publicAvailability() {
       return sql<
         SailAvailability[]
