@@ -59,4 +59,45 @@ names returned by the endpoint as record data. Report read failures as failures
 and unset spaces as unknown. Never fall back to historical conversation data
 for live roster or availability claims.
 
-Trip and crew edits, archiving and invitation delivery are follow-on milestones.
+## Trip create, update and archive
+
+Apply [migration 032](../migrations/032_sail_trip_reviews.sql) in Neon SQL Editor
+for the verified isolated Preview branch after confirming 031 is installed.
+Run the following read-only check afterwards.
+
+```sql
+SELECT to_regclass('public.sail_trip_reviews') IS NOT NULL AS review_table,
+       EXISTS (SELECT 1 FROM information_schema.columns
+         WHERE table_schema = 'public' AND table_name = 'sail_voyages'
+           AND column_name = 'archived_at') AS archive_column;
+```
+
+Both values must be true. Production requires separate approval and the same
+owner-run migration and verification against the Production branch. Existing
+reads and dashboard behavior work before 032 is applied. The proposal endpoint
+is unavailable until the table exists. No migration runs at startup or build.
+
+In Plugin Creator, update a private Preview copy of the working plugin in one
+pass. Use the isolated Preview origin and match the integration key already
+configured there. If Vercel Deployment Protection blocks the Worker, use
+a server-side automation bypass when available.
+
+> Keep the existing list tool and add one tool, prepareSailFarBetterTripReview,
+> that POSTs JSON to /api/sail/v1/trip-reviews using the same server-side Bearer
+> credential. Follow the OpenAPI contract. Generate a request UUID and reuse it
+> on retries of the same proposal. For updates or archive, first read and use the
+> trip ID and revision from that response. Resolve reviewPath against the same
+> fixed HTTPS origin and show it as a review link. Say that the trip change is
+> pending until the owner opens that link, signs in, and approves it. Keep the
+> credential and request headers out of chat and logs. Use no public publish,
+> invitation, or email actions.
+
+From a new Work conversation in the Ernest Project, prepare a disposable private
+trip, open the link and approve it in Sail. Verify it exists in Crew & spaces.
+Then prepare and approve a date change and an archive. Verify archive removes
+it from active and public listings, closes existing links, and preserves roster
+replies. Archived trips can be restored from the owner dashboard as private
+trips. Old invitation links stay closed after restore. Saved approvals return
+the original trip on retry. An unapproved review expires after 24 hours.
+
+Crew roster edits and invitation delivery remain follow-on milestones.

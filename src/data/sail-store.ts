@@ -15,6 +15,7 @@ export type Voyage = VoyageInput & {
   ownerId: string;
   assetName: string;
   revision: number;
+  archivedAt?: string | null;
 };
 export type PublicVoyage = Pick<
   Voyage,
@@ -69,7 +70,7 @@ const publicFields =
   'v.id,v.title,v.summary,v.departure_port AS "departurePort",v.arrival_port AS "arrivalPort",v.departure_from::text AS "departureFrom",v.departure_to::text AS "departureTo",v.arrival_estimate::text AS "arrivalEstimate",v.timing_note AS "timingNote",v.status,v.revision,a.name AS "assetName"';
 const privateFields =
   publicFields +
-  ',v.asset_id AS "assetId",v.owner_id AS "ownerId",v.published,v.crew_expectations AS "crewExpectations",v.passenger_expectations AS "passengerExpectations",v.boarding_notes AS "boardingNotes"';
+  ',v.asset_id AS "assetId",v.owner_id AS "ownerId",v.published,v.crew_expectations AS "crewExpectations",v.passenger_expectations AS "passengerExpectations",v.boarding_notes AS "boardingNotes"' + ",to_jsonb(v)->>'archived_at' AS \"archivedAt\"";
 const participantFields =
   'p.id,p.voyage_id AS "voyageId",p.full_name AS "fullName",p.email,p.role,p.status,p.delivery_status AS "deliveryStatus",p.last_sent_at AS "lastSentAt",p.accepted_revision AS "acceptedRevision",p.revision';
 export function createSailStore(sql: Sql) {
@@ -106,7 +107,7 @@ export function createSailStore(sql: Sql) {
         }
       >
     >(
-      `SELECT ${publicFields},p.id AS "participantId",p.full_name AS "fullName",p.role,p.status AS "participantStatus",p.accepted_revision AS "acceptedRevision",p.revision AS "participantRevision",CASE WHEN p.role='crew' THEN v.crew_expectations ELSE v.passenger_expectations END AS expectations,v.boarding_notes AS "boardingNotes" FROM sail_participants p JOIN sail_voyages v ON v.id=p.voyage_id JOIN assets a ON a.id=v.asset_id AND a.owner_id=v.owner_id WHERE p.token_hash=$1 AND p.token_expires_at>now() AND p.status<>'cancelled'${lock ? " FOR UPDATE OF p,v" : ""}`,
+      `SELECT ${publicFields},p.id AS "participantId",p.full_name AS "fullName",p.role,p.status AS "participantStatus",p.accepted_revision AS "acceptedRevision",p.revision AS "participantRevision",CASE WHEN p.role='crew' THEN v.crew_expectations ELSE v.passenger_expectations END AS expectations,v.boarding_notes AS "boardingNotes" FROM sail_participants p JOIN sail_voyages v ON v.id=p.voyage_id JOIN assets a ON a.id=v.asset_id AND a.owner_id=v.owner_id WHERE p.token_hash=$1 AND p.token_expires_at>now() AND p.status<>'cancelled' AND to_jsonb(v)->>'archived_at' IS NULL${lock ? " FOR UPDATE OF p,v" : ""}`,
       [digest(token)],
     );
     const row = rows[0];
@@ -154,6 +155,48 @@ export function createSailStore(sql: Sql) {
       boardingNotes,
     };
   }
+  async function saveInTransaction(
+    tx: Sql,
+    ownerId: string,
+    assetId: string,
+    id: string | null,
+    input: unknown,
+    expectedRevision?: number,
+    initialAvailability?: unknown,
+  ) {
+    const v = parseVoyage(input);
+    if (id && initialAvailability != null)
+    throw Error("Edit remaining spaces using the availability form.");
+    const places =
+    initialAvailability == null
+      ? null
+      : parseSailAvailability(initialAvailability);
+    if (
+      (
+        await tx`SELECT id FROM assets WHERE id=${assetId} AND owner_id=${ownerId} FOR UPDATE`
+      ).length !== 1
+    )
+      throw Error("Vessel not found.");
+    const before = id ? await ownerVoyage(id, ownerId, tx, true) : null;
+    if (id && (!before || before.assetId !== assetId || before.archivedAt))
+      throw Error("Voyage not found.");
+    if (before && before.revision !== revision(expectedRevision))
+      throw Error("This voyage changed. Reload before saving.");
+    if (before && JSON.stringify(parseVoyage(before)) === JSON.stringify(v))
+      return before.id;
+    const next = (before?.revision ?? 0) + 1;
+    const [row] = id
+      ? await tx<
+          { id: string }[]
+        >`UPDATE sail_voyages SET title=${v.title},summary=${v.summary},departure_port=${v.departurePort},arrival_port=${v.arrivalPort},departure_from=${v.departureFrom},departure_to=${v.departureTo},arrival_estimate=${v.arrivalEstimate},timing_note=${v.timingNote},status=${v.status},published=${v.published},crew_expectations=${v.crewExpectations},passenger_expectations=${v.passengerExpectations},boarding_notes=${v.boardingNotes},revision=${next},updated_at=now() WHERE id=${id} RETURNING id`
+      : await tx<
+          { id: string }[]
+        >`INSERT INTO sail_voyages(asset_id,owner_id,title,summary,departure_port,arrival_port,departure_from,departure_to,arrival_estimate,timing_note,status,published,crew_expectations,passenger_expectations,boarding_notes) VALUES(${assetId},${ownerId},${v.title},${v.summary},${v.departurePort},${v.arrivalPort},${v.departureFrom},${v.departureTo},${v.arrivalEstimate},${v.timingNote},${v.status},${v.published},${v.crewExpectations},${v.passengerExpectations},${v.boardingNotes}) RETURNING id`;
+    await tx`INSERT INTO sail_changes(voyage_id,revision,before_record,after_record) VALUES(${row.id},${next},${before ? tx.json(before) : null},${tx.json(v)})`;
+    if (places)
+      await tx`INSERT INTO sail_availability(voyage_id,owner_id,crew_needed,passenger_places,note) VALUES(${row.id},${ownerId},${places.crewNeeded},${places.passengerPlaces},${places.note})`;
+    return row.id;
+  }
   return {
     ownerVoyage,
     guest,
@@ -190,7 +233,8 @@ export function createSailStore(sql: Sql) {
         [ownerId],
       );
     },
-    async save(
+    saveInTransaction,
+    save(
       ownerId: string,
       assetId: string,
       id: string | null,
@@ -198,41 +242,9 @@ export function createSailStore(sql: Sql) {
       expectedRevision?: number,
       initialAvailability?: unknown,
     ) {
-      const v = parseVoyage(input);
-      if (id && initialAvailability != null)
-        throw Error("Edit remaining spaces using the availability form.");
-      const places =
-        initialAvailability == null
-          ? null
-          : parseSailAvailability(initialAvailability);
-      return sql.begin(async (raw) => {
-        const tx = raw as unknown as Sql;
-        if (
-          (
-            await tx`SELECT id FROM assets WHERE id=${assetId} AND owner_id=${ownerId} FOR UPDATE`
-          ).length !== 1
-        )
-          throw Error("Vessel not found.");
-        const before = id ? await ownerVoyage(id, ownerId, tx, true) : null;
-        if (id && (!before || before.assetId !== assetId))
-          throw Error("Voyage not found.");
-        if (before && before.revision !== revision(expectedRevision))
-          throw Error("This voyage changed. Reload before saving.");
-        if (before && JSON.stringify(parseVoyage(before)) === JSON.stringify(v))
-          return before.id;
-        const next = (before?.revision ?? 0) + 1;
-        const [row] = id
-          ? await tx<
-              { id: string }[]
-            >`UPDATE sail_voyages SET title=${v.title},summary=${v.summary},departure_port=${v.departurePort},arrival_port=${v.arrivalPort},departure_from=${v.departureFrom},departure_to=${v.departureTo},arrival_estimate=${v.arrivalEstimate},timing_note=${v.timingNote},status=${v.status},published=${v.published},crew_expectations=${v.crewExpectations},passenger_expectations=${v.passengerExpectations},boarding_notes=${v.boardingNotes},revision=${next},updated_at=now() WHERE id=${id} RETURNING id`
-          : await tx<
-              { id: string }[]
-            >`INSERT INTO sail_voyages(asset_id,owner_id,title,summary,departure_port,arrival_port,departure_from,departure_to,arrival_estimate,timing_note,status,published,crew_expectations,passenger_expectations,boarding_notes) VALUES(${assetId},${ownerId},${v.title},${v.summary},${v.departurePort},${v.arrivalPort},${v.departureFrom},${v.departureTo},${v.arrivalEstimate},${v.timingNote},${v.status},${v.published},${v.crewExpectations},${v.passengerExpectations},${v.boardingNotes}) RETURNING id`;
-        await tx`INSERT INTO sail_changes(voyage_id,revision,before_record,after_record) VALUES(${row.id},${next},${before ? tx.json(before) : null},${tx.json(v)})`;
-        if (places)
-          await tx`INSERT INTO sail_availability(voyage_id,owner_id,crew_needed,passenger_places,note) VALUES(${row.id},${ownerId},${places.crewNeeded},${places.passengerPlaces},${places.note})`;
-        return row.id;
-      });
+      return sql.begin((tx) =>
+        saveInTransaction(tx as unknown as Sql, ownerId, assetId, id, input, expectedRevision, initialAvailability),
+      );
     },
     async participants(id: string, ownerId: string) {
       if (!(await ownerVoyage(id, ownerId))) throw Error("Voyage not found.");
@@ -245,8 +257,8 @@ export function createSailStore(sql: Sql) {
       const p = parsePerson(input, true);
       return sql.begin(async (raw) => {
         const tx = raw as unknown as Sql;
-        if (!(await ownerVoyage(id, ownerId, tx, true)))
-          throw Error("Voyage not found.");
+        const voyage = await ownerVoyage(id, ownerId, tx, true);
+        if (!voyage || voyage.archivedAt) throw Error("Voyage not found.");
         if (
           (
             await tx`SELECT id FROM sail_participants WHERE voyage_id=${id} AND email=${p.email}`
@@ -271,8 +283,8 @@ export function createSailStore(sql: Sql) {
       const p = parsePerson(input, true);
       return sql.begin(async (raw) => {
         const tx = raw as unknown as Sql;
-        if (!(await ownerVoyage(id, ownerId, tx, true)))
-          throw Error("Voyage not found.");
+        const voyage = await ownerVoyage(id, ownerId, tx, true);
+        if (!voyage || voyage.archivedAt) throw Error("Voyage not found.");
         const [before] = await tx<
           { id: string; revision: number }[]
         >`SELECT id,revision FROM sail_participants WHERE id=${participantId} AND voyage_id=${id} FOR UPDATE`;
@@ -295,8 +307,8 @@ export function createSailStore(sql: Sql) {
     ) {
       return sql.begin(async (raw) => {
         const tx = raw as unknown as Sql;
-        if (!(await ownerVoyage(id, ownerId, tx, true)))
-          throw Error("Voyage not found.");
+        const voyage = await ownerVoyage(id, ownerId, tx, true);
+        if (!voyage || voyage.archivedAt) throw Error("Voyage not found.");
         const rows =
           await tx`UPDATE sail_participants SET status='cancelled',token_hash=NULL,token_expires_at=NULL,revision=revision+1 WHERE id=${participantId} AND voyage_id=${id} AND revision=${revision(expectedRevision)} RETURNING id`;
         if (!rows.length)
@@ -313,7 +325,7 @@ export function createSailStore(sql: Sql) {
         const tx = raw as unknown as Sql;
         const voyage = await ownerVoyage(id, ownerId, tx, true);
         if (!voyage) throw Error("Voyage not found.");
-        if (["cancelled", "completed"].includes(voyage.status))
+        if (voyage.archivedAt || ["cancelled", "completed"].includes(voyage.status))
           throw Error("This voyage is closed to invitations.");
         const [p] = await tx<
           {
@@ -436,7 +448,7 @@ export function createSailStore(sql: Sql) {
         const tx = raw as unknown as Sql;
         const voyage = await ownerVoyage(id, ownerId, tx, true);
         if (!voyage) throw Error("Voyage not found.");
-        if (["completed", "cancelled"].includes(voyage.status))
+        if (voyage.archivedAt || ["completed", "cancelled"].includes(voyage.status))
           throw Error("This trip is closed to invitations.");
         const [enquiry] = await tx<
           { full_name: string; email: string; role: ParticipationRole }[]

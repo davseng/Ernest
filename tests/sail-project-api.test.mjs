@@ -76,6 +76,7 @@ test("Project API returns only the configured vessel's active trips and minimal 
       arrivalEstimate: "2026-11-18",
       timingNote: "Waiting for a suitable weather window.",
       status: "planning",
+      revision: 1,
       published: false,
       crewNeeded: 0,
       passengerPlaces: null,

@@ -27,6 +27,7 @@ export function createSailTimelineStore(sql: Sql) {
               'arrivalEstimate', v.arrival_estimate,
               'timingNote', NULLIF(v.timing_note, ''),
               'status', v.status,
+              'revision', v.revision,
               'published', v.published,
               'crewNeeded', av.crew_needed,
               'passengerPlaces', av.passenger_places,
@@ -51,6 +52,7 @@ export function createSailTimelineStore(sql: Sql) {
             LEFT JOIN sail_availability av ON av.voyage_id = v.id AND av.owner_id = v.owner_id
             WHERE v.asset_id = a.id AND v.owner_id = a.owner_id
               AND v.status IN ('planning', 'ready', 'underway')
+              AND to_jsonb(v)->>'archived_at' IS NULL
           ) trip
         ), '[]'::jsonb) AS trips
         FROM assets a
@@ -101,7 +103,7 @@ export function createSailTimelineStore(sql: Sql) {
         const tx = raw as unknown as Sql;
         if (
           !(
-            await tx`SELECT v.id FROM sail_voyages v JOIN assets a ON a.id=v.asset_id AND a.owner_id=v.owner_id WHERE v.id=${id} AND v.owner_id=${owner} FOR UPDATE OF v`
+            await tx`SELECT v.id FROM sail_voyages v JOIN assets a ON a.id=v.asset_id AND a.owner_id=v.owner_id WHERE v.id=${id} AND v.owner_id=${owner} AND to_jsonb(v)->>'archived_at' IS NULL FOR UPDATE OF v`
           ).length
         )
           throw Error("Trip not found.");

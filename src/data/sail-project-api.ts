@@ -1,15 +1,15 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 
-const headers = {
+export const sailProjectHeaders = {
   "Cache-Control": "private, no-store",
   "X-Robots-Tag": "noindex",
 };
 
-export async function readSailProjectTrips(
+export function sailProjectAccess(
   request: Request,
   env: Record<string, string | undefined>,
-  readTrips: (ownerId: string, assetId: string) => Promise<unknown>,
 ) {
+  const headers = sailProjectHeaders;
   const digest = env.SAIL_PROJECT_KEY_SHA256;
   const ownerId = env.SAIL_PROJECT_OWNER_ID;
   const assetId = env.SAIL_PROJECT_ASSET_ID?.trim();
@@ -34,8 +34,19 @@ export async function readSailProjectTrips(
     });
   }
 
+  return { ownerId, assetId };
+}
+
+export async function readSailProjectTrips(
+  request: Request,
+  env: Record<string, string | undefined>,
+  readTrips: (ownerId: string, assetId: string) => Promise<unknown>,
+) {
+  const headers = sailProjectHeaders;
+  const access = sailProjectAccess(request, env);
+  if (access instanceof Response) return access;
   try {
-    const trips = await readTrips(ownerId, assetId);
+    const trips = await readTrips(access.ownerId, access.assetId);
     if (trips != null) return Response.json({ trips }, { headers });
   } catch {
     // Keep database error details out of the response.
