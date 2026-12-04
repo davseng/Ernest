@@ -130,11 +130,13 @@ export function createSailTripReviewStore(sql: Sql) {
         return created.id;
       });
     },
-    async approve(owner: string, id: string) {
+    async approve(owner: string, id: string, previewCreateAsset?: string) {
       return sql.begin(async (connection) => {
         const tx = connection as unknown as Sql;
         const review = await get(owner, id, tx, true);
-        if (!review) throw new SailReviewError("Trip review unavailable.");
+        if (!review || (previewCreateAsset !== undefined && (
+          review.assetId !== previewCreateAsset || review.operation !== "create"
+        ))) throw new SailReviewError("Trip review unavailable.");
         if (review.resultId) return review.resultId;
         if (review.expired) throw new SailReviewError("This review expired. Ask Ernest to prepare it again.");
         const { assetId, voyageId, expectedRevision } = review;

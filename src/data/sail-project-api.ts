@@ -5,12 +5,12 @@ export const sailProjectHeaders = {
   "X-Robots-Tag": "noindex",
 };
 
-export function sailProjectAccess(
+function projectAccess(
   request: Request,
   env: Record<string, string | undefined>,
+  digest: string | undefined,
 ) {
   const headers = sailProjectHeaders;
-  const digest = env.SAIL_PROJECT_KEY_SHA256;
   const ownerId = env.SAIL_PROJECT_OWNER_ID;
   const assetId = env.SAIL_PROJECT_ASSET_ID?.trim();
   if (
@@ -35,6 +35,27 @@ export function sailProjectAccess(
   }
 
   return { ownerId, assetId };
+}
+
+export function sailProjectAccess(
+  request: Request,
+  env: Record<string, string | undefined>,
+) {
+  return projectAccess(request, env, env.SAIL_PROJECT_KEY_SHA256);
+}
+
+export function sailProjectPreviewCreateAccess(
+  request: Request,
+  env: Record<string, string | undefined>,
+) {
+  const digest = env.SAIL_PROJECT_PREVIEW_CREATE_KEY_SHA256;
+  if (
+    env.VERCEL_ENV !== "preview" || env.VERCEL_GIT_COMMIT_REF !== "preview" ||
+    !digest || digest.toLowerCase() === env.SAIL_PROJECT_KEY_SHA256?.toLowerCase()
+  ) {
+    return Response.json({ error: "unavailable" }, { status: 503, headers: sailProjectHeaders });
+  }
+  return projectAccess(request, env, digest);
 }
 
 export async function readSailProjectTrips(
