@@ -31,6 +31,76 @@ paths:
           description: Missing or invalid integration credential
         '503':
           description: Sail integration unavailable
+  /api/sail/v1/trip-reviews:
+    post:
+      operationId: prepareSailFarBetterTripReview
+      summary: Prepare a create, update, or archive review for the signed-in owner
+      description: Returns a review link. The proposed trip change takes effect only after the signed-in owner approves it on that page.
+      x-openai-isConsequential: true
+      security:
+        - SailProjectKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [requestId, operation]
+              properties:
+                requestId:
+                  type: string
+                  format: uuid
+                  description: Generate once per proposal and reuse for retries.
+                operation:
+                  type: string
+                  enum: [create, update, archive]
+                voyageId:
+                  type: string
+                  format: uuid
+                  description: Required for update and archive.
+                expectedRevision:
+                  type: integer
+                  minimum: 1
+                  description: Required for update and archive. Use the revision from the latest trip read.
+                availability:
+                  type: object
+                  additionalProperties: false
+                  description: Optional on create only. Omitted or null counts stay unknown.
+                  properties:
+                    crewNeeded: {type: [integer, 'null'], minimum: 0, maximum: 100}
+                    passengerPlaces: {type: [integer, 'null'], minimum: 0, maximum: 100}
+                    note: {type: string, maxLength: 400}
+                changes:
+                  type: object
+                  additionalProperties: false
+                  description: Title is required for create. Omit unchanged fields. Null clears optional fields. Leave empty for archive.
+                  properties:
+                    title: {type: string}
+                    summary: {type: [string, 'null']}
+                    departurePort: {type: [string, 'null']}
+                    arrivalPort: {type: [string, 'null']}
+                    departureFrom: {type: [string, 'null'], format: date}
+                    departureTo: {type: [string, 'null'], format: date}
+                    arrivalEstimate: {type: [string, 'null'], format: date}
+                    timingNote: {type: [string, 'null']}
+      responses:
+        '200':
+          description: Review prepared
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [reviewPath]
+                properties:
+                  reviewPath:
+                    type: string
+                    description: Resolve against the same configured HTTPS origin and display as the owner approval link.
+        '401':
+          description: Missing or invalid integration credential
+        '422':
+          description: Invalid or stale change
+        '503':
+          description: Sail integration unavailable
 components:
   securitySchemes:
     SailProjectKey:
@@ -39,7 +109,7 @@ components:
   schemas:
     Trip:
       type: object
-      required: [id, title, departurePort, arrivalPort, departureFrom, departureTo, arrivalEstimate, timingNote, status, published, crewNeeded, passengerPlaces, roster]
+      required: [id, title, departurePort, arrivalPort, departureFrom, departureTo, arrivalEstimate, timingNote, status, revision, published, crewNeeded, passengerPlaces, roster]
       properties:
         id:
           type: string
@@ -64,6 +134,9 @@ components:
         status:
           type: string
           enum: [planning, ready, underway]
+        revision:
+          type: integer
+          minimum: 1
         published:
           type: boolean
         crewNeeded:

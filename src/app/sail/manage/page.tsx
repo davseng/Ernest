@@ -6,7 +6,9 @@ import { SailTripTimeline } from "@/components/sail/trip-timeline";
 export const dynamic = "force-dynamic";
 export default async function SailManagePage() {
   const { session, ready } = await sailOwnerContext();
-  const voyages = ready ? await sail().ownerList(session.user.id) : [];
+  const trips = ready ? await sail().ownerList(session.user.id) : [];
+  const voyages = trips.filter((trip) => !trip.archivedAt);
+  const archived = trips.filter((trip) => trip.archivedAt);
   let availability: Awaited<
       ReturnType<ReturnType<typeof sailTimeline>["ownerAvailability"]>
     >[number][] = [],
@@ -58,6 +60,14 @@ export default async function SailManagePage() {
             it private until you are ready to share.
           </p>
         </div>
+      )}
+      {archived.length > 0 && (
+        <section>
+          <h2>Archived trips</h2>
+          <ul>{archived.map((trip) => (
+            <li key={trip.id}><Link href={`/sail/manage/${trip.id}`}>{trip.title}</Link></li>
+          ))}</ul>
+        </section>
       )}
     </main>
   );

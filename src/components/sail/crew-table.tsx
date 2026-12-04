@@ -23,7 +23,7 @@ export function SailCrewTable({
   people: SailRosterPerson[];
 }) {
   const active = voyages
-    .filter((v) => !["completed", "cancelled"].includes(v.status))
+    .filter((v) => !v.archivedAt && !["completed", "cancelled"].includes(v.status))
     .sort(
       (a, b) =>
         (a.departureFrom ?? "9999").localeCompare(b.departureFrom ?? "9999") ||
