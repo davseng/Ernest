@@ -101,3 +101,39 @@ trips. Old invitation links stay closed after restore. Saved approvals return
 the original trip on retry. An unapproved review expires after 24 hours.
 
 Crew roster edits and invitation delivery remain follow-on milestones.
+
+## Conversational approval pilot on isolated Preview
+
+The existing review API returns a `reviewId` and a normalized `draft` for create
+proposals. Display the normalized draft, including any optional spaces and notes,
+before asking the owner to confirm. The existing Sail review link remains usable
+for earlier proposals.
+
+In Plugin Creator, first verify whether the plugin platform can require a
+user-controlled confirmation in a Work conversation before executing a separate
+commit tool. Use a mock commit to check that declining, or continuing the
+conversation without confirming, never invokes that tool. A prompt instruction
+or a model-supplied `confirmed` field does not establish that the user approved.
+
+If the platform supplies that gate, create a dedicated key and digest the same
+way as for the read tool. Scope `SAIL_PROJECT_PREVIEW_CREATE_KEY_SHA256` to the
+Vercel Preview environment and the exact Git branch `preview`, then redeploy.
+Store the original key as `SAIL_PREVIEW_CREATE_KEY` on the private Preview Site
+and redeploy it. Keep the current read/proposal and bypass secrets. The
+new key itself authorizes the create endpoint, so attach it only to the
+server-side commit tool after confirming the gate is supported.
+
+Add a separate tool, `commitSailFarBetterPreviewDraft`, that uses
+`POST /api/sail/v1/trip-reviews/{reviewId}/approve-preview-create` with no
+request body. Send the dedicated create key as the bearer credential and
+the existing Vercel bypass header, with redirects disabled. Use the exact review ID whose normalized
+draft was confirmed. The tool returns `tripId` and `tripPath`; report a save
+only after receiving that receipt. The link is optional and opens the saved
+trip rather than a second approval. Retrying the same request returns the
+same trip.
+
+The pilot only saves private create proposals on the configured owner's
+configured asset and only on the isolated Preview Git branch. It gives no
+update, archive, publish, or email permissions and requires no new migration.
+Remove the dedicated digest from Vercel and redeploy when the pilot is over.
+Production support depends on an observed in-conversation approval test.

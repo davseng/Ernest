@@ -96,3 +96,21 @@ test("Project API returns only the configured vessel's active trips and minimal 
     await db.close();
   }
 });
+
+test("Preview create requires a distinct key and the isolated Preview branch", async () => {
+  const { sailProjectPreviewCreateAccess } = await loadTypeScript("src/data/sail-project-api.ts");
+  const createKey = randomBytes(32).toString("hex");
+  const preview = {
+    ...env,
+    VERCEL_ENV: "preview",
+    VERCEL_GIT_COMMIT_REF: "preview",
+    SAIL_PROJECT_PREVIEW_CREATE_KEY_SHA256: createHash("sha256").update(createKey).digest("hex"),
+  };
+  const authorize = (secret, config) =>
+    sailProjectPreviewCreateAccess(request(`Bearer ${secret}`), config);
+  assert.equal(authorize(createKey, { ...preview, VERCEL_ENV: "production" }).status, 503);
+  assert.equal(authorize(createKey, { ...preview, VERCEL_GIT_COMMIT_REF: "other" }).status, 503);
+  assert.equal(authorize(key, { ...preview, SAIL_PROJECT_PREVIEW_CREATE_KEY_SHA256: env.SAIL_PROJECT_KEY_SHA256 }).status, 503);
+  assert.equal(authorize(key, preview).status, 401);
+  assert.deepEqual(authorize(createKey, preview), { ownerId: OWNER, assetId: "vessel" });
+});

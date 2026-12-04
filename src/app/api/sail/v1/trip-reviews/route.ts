@@ -33,8 +33,25 @@ export async function POST(request: Request) {
   }
 
   try {
-    const id = await sailTripReviews().propose(access.ownerId, access.assetId, input);
-    return Response.json({ reviewPath: `/sail/manage/trip-review/${id}` }, { headers });
+    const reviews = sailTripReviews();
+    const id = await reviews.propose(access.ownerId, access.assetId, input);
+    const review = await reviews.get(access.ownerId, id);
+    const after = review?.operation === "create" ? review.after : null;
+    const draft = after ? {
+      title: after.title,
+      summary: after.summary,
+      departurePort: after.departurePort,
+      arrivalPort: after.arrivalPort,
+      departureFrom: after.departureFrom,
+      departureTo: after.departureTo,
+      arrivalEstimate: after.arrivalEstimate,
+      timingNote: after.timingNote,
+      crewNeeded: review?.initialAvailability?.crewNeeded ?? null,
+      passengerPlaces: review?.initialAvailability?.passengerPlaces ?? null,
+      availabilityNote: review?.initialAvailability?.note ?? "",
+      published: false,
+    } : undefined;
+    return Response.json({ reviewId: id, reviewPath: `/sail/manage/trip-review/${id}`, draft }, { headers });
   } catch (error) {
     if (error instanceof SailReviewError)
       return Response.json({ error: error.message }, { status: 422, headers });

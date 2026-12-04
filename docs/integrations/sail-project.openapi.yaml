@@ -90,8 +90,14 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [reviewPath]
+                required: [reviewId, reviewPath]
                 properties:
+                  reviewId:
+                    type: string
+                    format: uuid
+                  draft:
+                    type: object
+                    description: For create proposals only, the normalized private draft to show during approval.
                   reviewPath:
                     type: string
                     description: Resolve against the same configured HTTPS origin and display as the owner approval link.
