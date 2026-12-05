@@ -5,15 +5,15 @@ import { parseSailAvailability } from "../domain/sail-timeline";
 import { createSailStore } from "./sail-store";
 
 const uuid = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i;
-const editableFields = [
+export const sailTripReviewFields = [
   "title", "summary", "departurePort", "arrivalPort",
   "departureFrom", "departureTo", "arrivalEstimate", "timingNote",
 ] as const;
 
-type Operation = "create" | "update" | "archive";
+export type SailTripReviewOperation = "create" | "update" | "archive";
 type Review = {
   id: string;
-  operation: Operation;
+  operation: SailTripReviewOperation;
   assetId: string;
   voyageId: string | null;
   expectedRevision: number | null;
@@ -42,7 +42,7 @@ function parseRequest(input: unknown) {
   if (typeof patch !== "object" || Array.isArray(patch))
     throw new SailReviewError("Enter trip fields to change.");
   for (const field of Object.keys(patch)) {
-    if (!editableFields.some((key) => key === field))
+    if (!sailTripReviewFields.some((key) => key === field))
       throw new SailReviewError("The proposal contains an unsupported trip field.");
     const value = (patch as Record<string, unknown>)[field];
     if (value !== null && typeof value !== "string")
@@ -130,12 +130,12 @@ export function createSailTripReviewStore(sql: Sql) {
         return created.id;
       });
     },
-    async approve(owner: string, id: string, previewCreateAsset?: string) {
+    async approve(owner: string, id: string, preview?: { assetId: string; operation: SailTripReviewOperation }) {
       return sql.begin(async (connection) => {
         const tx = connection as unknown as Sql;
         const review = await get(owner, id, tx, true);
-        if (!review || (previewCreateAsset !== undefined && (
-          review.assetId !== previewCreateAsset || review.operation !== "create"
+        if (!review || (preview && (
+          review.assetId !== preview.assetId || review.operation !== preview.operation
         ))) throw new SailReviewError("Trip review unavailable.");
         if (review.resultId) return review.resultId;
         if (review.expired) throw new SailReviewError("This review expired. Ask Ernest to prepare it again.");

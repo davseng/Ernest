@@ -95,6 +95,15 @@ paths:
                   reviewId:
                     type: string
                     format: uuid
+                  operation:
+                    type: string
+                    enum: [create, update, archive]
+                  update:
+                    type: object
+                    description: Normalized update details, including a list of field, before, and after values.
+                  archive:
+                    type: object
+                    description: The title, voyage ID, and current publication state of the trip to archive.
                   draft:
                     type: object
                     description: For create proposals only, the normalized private draft to show during approval.

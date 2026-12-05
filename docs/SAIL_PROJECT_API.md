@@ -102,38 +102,46 @@ the original trip on retry. An unapproved review expires after 24 hours.
 
 Crew roster edits and invitation delivery remain follow-on milestones.
 
-## Conversational approval pilot on isolated Preview
+## Conversational approval on isolated Preview
 
-The existing review API returns a `reviewId` and a normalized `draft` for create
-proposals. Display the normalized draft, including any optional spaces and notes,
-before asking the owner to confirm. The existing Sail review link remains usable
-for earlier proposals.
+The Ernest Project passed the conversational private create test. Keep
+**Allow read-only tools** selected for **Sail Far Better Preview** so its write
+tools require a ChatGPT confirmation. The same Preview write credential now
+covers create, update and archive for the configured vessel. It retains its
+existing variable names, `SAIL_PROJECT_PREVIEW_CREATE_KEY_SHA256` in Vercel and
+`SAIL_PREVIEW_CREATE_KEY` in the Preview Site. The read/proposal credential
+cannot approve reviews. Production ignores the Preview write credential.
 
-In Plugin Creator, first verify whether the plugin platform can require a
-user-controlled confirmation in a Work conversation before executing a separate
-commit tool. Use a mock commit to check that declining, or continuing the
-conversation without confirming, never invokes that tool. A prompt instruction
-or a model-supplied `confirmed` field does not establish that the user approved.
+In the original **Create Sail Plugin** conversation, send this one update.
 
-If the platform supplies that gate, create a dedicated key and digest the same
-way as for the read tool. Scope `SAIL_PROJECT_PREVIEW_CREATE_KEY_SHA256` to the
-Vercel Preview environment and the exact Git branch `preview`, then redeploy.
-Store the original key as `SAIL_PREVIEW_CREATE_KEY` on the private Preview Site
-and redeploy it. Keep the current read/proposal and bypass secrets. The
-new key itself authorizes the create endpoint, so attach it only to the
-server-side commit tool after confirming the gate is supported.
+> Update the existing private Sail Far Better Preview plugin. Keep the current
+> API origin, read/create/bypass secrets, and the working create tool. Add
+> `commitSailFarBetterPreviewUpdate` and `commitSailFarBetterPreviewArchive` as
+> write tools, with the same ChatGPT confirmation behavior as the create tool.
+> On update or archive, first read the live trip to obtain its ID and revision,
+> then prepare the matching proposal. Show the API's normalized `update.changes`
+> before/after values, or the `archive` trip name and consequences. For a
+> published trip, mention the public listing. An update with changes can
+> require guest reconfirmation. Archive closes old invitation links and preserves
+> roster and replies. Wait for confirmation inside chat.
+>
+> POST with no body to
+> `/api/sail/v1/trip-reviews/{reviewId}/approve-preview-update` or
+> `/api/sail/v1/trip-reviews/{reviewId}/approve-preview-archive` on the existing
+> API origin. Use the exact review ID the user reviewed, the existing
+> `SAIL_PREVIEW_CREATE_KEY` as Bearer auth, and the existing Vercel bypass header.
+> Disable redirects on authenticated fetches. Report success only from the
+> commit receipt. If the server says the trip changed, read it again and prepare
+> a fresh review for approval. Resolve all links shown to the user, including
+> saved `tripPath` values, against
+> `https://preview.ernest.sailfarbetter.com`. Keep credential values and headers
+> out of logs and links. Deploy the plugin and keep the real trip test for me.
 
-Add a separate tool, `commitSailFarBetterPreviewDraft`, that uses
-`POST /api/sail/v1/trip-reviews/{reviewId}/approve-preview-create` with no
-request body. Send the dedicated create key as the bearer credential and
-the existing Vercel bypass header, with redirects disabled. Use the exact review ID whose normalized
-draft was confirmed. The tool returns `tripId` and `tripPath`; report a save
-only after receiving that receipt. The link is optional and opens the saved
-trip rather than a second approval. Retrying the same request returns the
-same trip.
-
-The pilot only saves private create proposals on the configured owner's
-configured asset and only on the isolated Preview Git branch. It gives no
-update, archive, publish, or email permissions and requires no new migration.
-Remove the dedicated digest from Vercel and redeploy when the pilot is over.
-Production support depends on an observed in-conversation approval test.
+In a Work conversation inside the Ernest Project, select the Preview plugin
+and update **Conversational Create Test** to depart on January 9, 2027. Verify
+the before and after values, approve the ChatGPT prompt and confirm the saved
+trip. Then archive it in the same conversation and verify the trip drops out of
+Crew & spaces and appears in Archived trips. Use the fixed Preview host to
+restore it privately from the dashboard. Old invitation links stay closed.
+Each approved review produces one receipt. Expired or stale reviews require
+a new approval. No database migration or key rotation is needed for this phase.
