@@ -25,8 +25,8 @@ test("trip reviews are owner-approved, idempotent, revision-safe and preserve ar
     await assert.rejects(reviews.approve(OTHER, review), /unavailable/);
     assert.deepEqual(await store.ownerList(OWNER), []);
     await assert.rejects(propose({ ...create, requestId: randomUUID(), changes: { title: "Public", published: true } }), /unsupported/);
-    await assert.rejects(reviews.approve(OWNER, review, "other"), /unavailable/);
-    const draftId = await reviews.approve(OWNER, review, "vessel");
+    await assert.rejects(reviews.approve(OWNER, review, { assetId: "other", operation: "create" }), /unavailable/);
+    const draftId = await reviews.approve(OWNER, review, { assetId: "vessel", operation: "create" });
     assert.equal(await reviews.approve(OWNER, review), draftId);
     const [draft] = await store.ownerList(OWNER);
     assert.equal(draft.id, draftId);
@@ -41,15 +41,15 @@ test("trip reviews are owner-approved, idempotent, revision-safe and preserve ar
     const update = { operation: "update", voyageId: id, expectedRevision: 1, changes: { arrivalPort: "New port" } };
     const first = await propose(update);
     const stale = await propose(update);
-    await assert.rejects(reviews.approve(OWNER, first, "vessel"), /unavailable/);
-    await reviews.approve(OWNER, first);
-    await assert.rejects(reviews.approve(OWNER, stale), /trip changed/);
+    await assert.rejects(reviews.approve(OWNER, first, { assetId: "vessel", operation: "create" }), /unavailable/);
+    await reviews.approve(OWNER, first, { assetId: "vessel", operation: "update" });
+    await assert.rejects(reviews.approve(OWNER, stale, { assetId: "vessel", operation: "update" }), /trip changed/);
     assert.equal((await store.ownerVoyage(id, OWNER)).arrivalPort, "New port");
     assert.equal((await timeline.projectTrips(OWNER, "vessel")).find((trip) => trip.id === id).roster[0].response, "needs_reconfirmation");
 
     const archive = await propose({ operation: "archive", voyageId: id, expectedRevision: 2 });
-    await assert.rejects(reviews.approve(OWNER, archive, "vessel"), /unavailable/);
-    await reviews.approve(OWNER, archive);
+    await assert.rejects(reviews.approve(OWNER, archive, { assetId: "vessel", operation: "update" }), /unavailable/);
+    await reviews.approve(OWNER, archive, { assetId: "vessel", operation: "archive" });
     assert.equal(await reviews.approve(OWNER, archive), id);
     assert.ok((await store.ownerVoyage(id, OWNER)).archivedAt);
     assert.equal(await store.publicVoyage(id), null);

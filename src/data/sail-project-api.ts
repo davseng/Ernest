@@ -44,7 +44,7 @@ export function sailProjectAccess(
   return projectAccess(request, env, env.SAIL_PROJECT_KEY_SHA256);
 }
 
-export function sailProjectPreviewCreateAccess(
+export function sailProjectPreviewWriteAccess(
   request: Request,
   env: Record<string, string | undefined>,
 ) {
