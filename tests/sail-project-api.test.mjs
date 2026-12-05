@@ -114,3 +114,37 @@ test("Preview create requires a distinct key and the isolated Preview branch", a
   assert.equal(authorize(key, preview).status, 401);
   assert.deepEqual(authorize(createKey, preview), { ownerId: OWNER, assetId: "vessel" });
 });
+
+test("Production commit requires a dedicated write key and rejects Preview credentials", async () => {
+  const { sailProjectTripCommitAccess } = await loadTypeScript("src/data/sail-project-api.ts");
+  const writeKey = randomBytes(32).toString("hex");
+  const cfg = {
+    ...env,
+    VERCEL_ENV: "production",
+    SAIL_PROJECT_WRITE_KEY_SHA256: createHash("sha256").update(writeKey).digest("hex"),
+  };
+  const check = (secret, config) => sailProjectTripCommitAccess(request(`Bearer ${secret}`), config);
+  assert.equal(check(key, cfg).status, 401);
+  assert.equal(check(writeKey, { ...cfg, VERCEL_ENV: "preview" }).status, 503);
+  assert.equal(check(key, { ...cfg, SAIL_PROJECT_WRITE_KEY_SHA256: env.SAIL_PROJECT_KEY_SHA256 }).status, 503);
+  assert.deepEqual(check(writeKey, cfg), { ownerId: OWNER, assetId: "vessel" });
+});
+
+test("trip plan tokens reject changes, cross-environment replay and expired plans", async () => {
+  const { readSailTripPlan, signSailTripPlan } = await loadTypeScript("src/data/sail-trip-plan-token.ts");
+  const binding = { ownerId: OWNER, assetId: "vessel", environment: "preview" };
+  const input = { operation: "create", changes: { title: "Draft" } };
+  const token = signSailTripPlan("synthetic secret", binding, "create", input);
+  assert.deepEqual(readSailTripPlan("synthetic secret", binding, token).input, input);
+  assert.equal(readSailTripPlan("other secret", binding, token), null);
+  assert.equal(readSailTripPlan("synthetic secret", { ...binding, environment: "production" }, token), null);
+  const [payload, mac] = token.split(".");
+  assert.equal(readSailTripPlan("synthetic secret", binding, `A${payload}.${mac}`), null);
+  const now = Date.now;
+  try {
+    Date.now = () => now() + 31 * 60_000;
+    assert.equal(readSailTripPlan("synthetic secret", binding, token), null);
+  } finally {
+    Date.now = now;
+  }
+});
