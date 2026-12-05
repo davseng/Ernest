@@ -18,7 +18,11 @@ test("trip reviews are owner-approved, idempotent, revision-safe and preserve ar
     const timeline = createSailTimelineStore(sql);
     const create = { requestId: randomUUID(), operation: "create", changes: { title: "Draft trip" }, availability: { crewNeeded: 0 } };
     const propose = (patch) => reviews.propose(OWNER, "vessel", { requestId: randomUUID(), ...patch });
-    const review = await propose(create);
+    const prepared = await reviews.prepare(OWNER, "vessel", create);
+    assert.equal(prepared.display.draft.crewNeeded, 0);
+    assert.equal(prepared.display.draft.published, false);
+    assert.equal((await db.query("SELECT count(*)::int AS count FROM sail_trip_reviews")).rows[0].count, 0);
+    const review = await propose(prepared.input);
     assert.equal(await propose(create), review);
     await assert.rejects(propose({ ...create, changes: { title: "Another draft" } }), /new request ID/);
     assert.equal(await reviews.get(OTHER, review), null);
@@ -39,7 +43,9 @@ test("trip reviews are owner-approved, idempotent, revision-safe and preserve ar
     const { token } = await store.issue(id, OWNER, participant);
     await store.respond(token, "accepted", 1, 2);
     const update = { operation: "update", voyageId: id, expectedRevision: 1, changes: { arrivalPort: "New port" } };
-    const first = await propose(update);
+    const plan = await reviews.prepare(OWNER, "vessel", { ...update, requestId: randomUUID() });
+    assert.deepEqual(plan.display.update.changes, [{ field: "arrivalPort", before: "Port B", after: "New port" }]);
+    const first = await propose(plan.input);
     const stale = await propose(update);
     await assert.rejects(reviews.approve(OWNER, first, { assetId: "vessel", operation: "create" }), /unavailable/);
     await reviews.approve(OWNER, first, { assetId: "vessel", operation: "update" });

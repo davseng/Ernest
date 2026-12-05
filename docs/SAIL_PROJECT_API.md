@@ -145,3 +145,52 @@ Crew & spaces and appears in Archived trips. Use the fixed Preview host to
 restore it privately from the dashboard. Old invitation links stay closed.
 Each approved review produces one receipt. Expired or stale reviews require
 a new approval. No database migration or key rotation is needed for this phase.
+
+## One-confirmation trip changes
+
+The new preparation tool calls `POST /api/sail/v1/trip-plans` with the same
+JSON proposal input as the Preview review tool. It reads and validates the
+plan without creating a database record and returns a normalized draft,
+update or archive summary and a signed `planToken`. The token expires after
+30 minutes and is scoped to the owner, vessel, and environment. Use a new
+request UUID for a new plan and retain the same token when retrying a save.
+
+Use this single Plugin Creator update after the intended deployment is ready.
+
+> Replace trip-change tools with one read-only preparation tool,
+> `prepareSailFarBetterTripChange`, and one write tool,
+> `commitSailFarBetterTripChange`. Prepare sends the trip proposal to
+> `POST /api/sail/v1/trip-plans` with the existing read bearer key. It reads
+> and validates only, so mark the tool read-only (`readOnlyHint: true` when
+> supported). For an update or archive, read the live trip ID and revision
+> first. Show the returned normalized draft or exact before/after fields in
+> chat. Explain that archiving removes the trip from listings and closes
+> old invitation links while preserving roster and replies. State the
+> operation and trip name when asking the user to confirm.
+>
+> Mark commit as a write (`readOnlyHint: false`). With **Allow read-only tools**
+> enabled, use native ChatGPT approval and send one
+> `POST /api/sail/v1/trip-plans/commit` with JSON `{"planToken":"…"}` using the
+> server-side write bearer key. Use the token for the exact plan displayed.
+> Keep the token, credentials and headers out of chat, links and logs. Disable
+> redirects on authenticated fetches. Report success only after the API
+> returns a trip receipt and show the saved trip link. If a trip changed or
+> the plan expired, prepare a fresh plan and ask for approval again. The
+> ChatGPT confirmation may still be labeled “Allow once.” Keep that as the
+> only tool permission prompt during normal trip changes.
+
+In Preview the write key is the already-configured `SAIL_PREVIEW_CREATE_KEY`;
+both requests still need the existing Vercel bypass header. Keep browser links
+on `https://preview.ernest.sailfarbetter.com`. Test that preparation does not
+prompt, declining commit leaves the draft unsaved, and approving one commit
+saves one draft.
+
+For Production, the owner applies migration 032 to the verified
+`production / neondb` target and checks both fields in the verification query
+above. Use a dedicated Production key pair. Put the digest in Vercel
+`SAIL_PROJECT_WRITE_KEY_SHA256` scoped to Production and the raw key in the
+existing private Production Site as `SAIL_WRITE_API_KEY`. Reuse the existing
+Production read key for preparation. Point both tools and trip links to
+`https://ernest.sailfarbetter.com`. Apply the Production code release after
+schema verification, deploy the plugin once, and verify one confirmation
+per operation with a disposable private trip.

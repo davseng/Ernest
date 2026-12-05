@@ -116,9 +116,46 @@ paths:
           description: Invalid or stale change
         '503':
           description: Sail integration unavailable
+  /api/sail/v1/trip-plans:
+    post:
+      operationId: prepareSailFarBetterTripChange
+      summary: Validate and show a trip change without storing it
+      x-openai-isConsequential: false
+      security:
+        - SailProjectKey: []
+      requestBody:
+        $ref: '#/paths/~1api~1sail~1v1~1trip-reviews/post/requestBody'
+      responses:
+        '200':
+          description: Normalized draft, update or archive summary and expiring signed planToken
+  /api/sail/v1/trip-plans/commit:
+    post:
+      operationId: commitSailFarBetterTripChange
+      summary: Save the exact trip change approved in conversation
+      x-openai-isConsequential: true
+      security:
+        - SailProjectWriteKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [planToken]
+              properties:
+                planToken:
+                  type: string
+      responses:
+        '200':
+          description: Saved operation, tripId, and tripPath
+        '422':
+          description: Invalid, expired, or stale plan
 components:
   securitySchemes:
     SailProjectKey:
+      type: http
+      scheme: bearer
+    SailProjectWriteKey:
       type: http
       scheme: bearer
   schemas:

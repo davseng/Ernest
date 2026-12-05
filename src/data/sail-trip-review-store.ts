@@ -61,7 +61,7 @@ function parseRequest(input: unknown) {
     }
   }
   return {
-    requestId, operation, initialAvailability,
+    requestId, operation: operation as SailTripReviewOperation, initialAvailability,
     voyageId: operation === "create" ? null : voyageId as string,
     expectedRevision: operation === "create" ? null : expectedRevision as number,
     patch,
@@ -82,8 +82,61 @@ export function createSailTripReviewStore(sql: Sql) {
     );
     return row ?? null;
   }
+  async function resolvePlan(owner: string, asset: string, request: ReturnType<typeof parseRequest>, tx: Sql) {
+    const current = request.voyageId ? await sail.ownerVoyage(request.voyageId, owner, tx) : null;
+    if (request.voyageId && (!current || current.assetId !== asset || current.archivedAt))
+      throw new SailReviewError("Trip unavailable.");
+    if (current && current.revision !== request.expectedRevision)
+      throw new SailReviewError("The trip changed. Read it again before proposing a change.");
+    const before = current ? parseVoyage(current) : null;
+    let after: VoyageInput | null = null;
+    if (request.operation !== "archive") {
+      try {
+        after = parseVoyage({ ...(before ?? blankVoyage()), ...request.patch });
+      } catch (error) {
+        throw new SailReviewError((error as Error).message);
+      }
+    }
+    return { before, after };
+  }
+
   return {
     get,
+    async prepare(owner: string, asset: string, input: unknown) {
+      const request = parseRequest(input);
+      if (!(await sql`SELECT id FROM assets WHERE id=${asset} AND owner_id=${owner}`).length)
+        throw new SailReviewError("Vessel unavailable.");
+      const { before, after } = await resolvePlan(owner, asset, request, sql);
+      const draft = request.operation === "create" && after ? {
+        ...Object.fromEntries(sailTripReviewFields.map((field) => [field, after[field]])),
+        crewNeeded: request.initialAvailability?.crewNeeded ?? null,
+        passengerPlaces: request.initialAvailability?.passengerPlaces ?? null,
+        availabilityNote: request.initialAvailability?.note ?? "",
+        published: false,
+      } : undefined;
+      const update = request.operation === "update" && before && after ? {
+        title: before.title,
+        published: before.published,
+        changes: sailTripReviewFields.flatMap((field) =>
+          before[field] === after[field] ? [] : [{ field, before: before[field], after: after[field] }]
+        ),
+      } : undefined;
+      const archive = request.operation === "archive" && before ? {
+        title: before.title,
+        published: before.published,
+      } : undefined;
+      return {
+        input: {
+          requestId: request.requestId,
+          operation: request.operation,
+          voyageId: request.voyageId,
+          expectedRevision: request.expectedRevision,
+          changes: request.patch,
+          availability: request.initialAvailability ?? undefined,
+        },
+        display: { operation: request.operation, draft, update, archive },
+      };
+    },
     async propose(owner: string, asset: string, input: unknown) {
       const request = parseRequest(input);
       const requestHash = createHash("sha256").update(JSON.stringify({
@@ -106,20 +159,7 @@ export function createSailTripReviewStore(sql: Sql) {
           SELECT count(*)::int AS count FROM sail_trip_reviews WHERE owner_id=${owner}
           AND asset_id=${asset} AND result_id IS NULL AND expires_at>now()`;
         if (quota.count >= 25) throw new SailReviewError("Too many pending trip reviews.");
-        const current = request.voyageId ? await sail.ownerVoyage(request.voyageId, owner, tx) : null;
-        if (request.voyageId && (!current || current.assetId !== asset || current.archivedAt))
-          throw new SailReviewError("Trip unavailable.");
-        if (current && current.revision !== request.expectedRevision)
-          throw new SailReviewError("The trip changed. Read it again before proposing a change.");
-        const before = current ? parseVoyage(current) : null;
-        let after: VoyageInput | null = null;
-        if (request.operation !== "archive") {
-          try {
-            after = parseVoyage({ ...(before ?? blankVoyage()), ...request.patch });
-          } catch (error) {
-            throw new SailReviewError((error as Error).message);
-          }
-        }
+        const { before, after } = await resolvePlan(owner, asset, request, tx);
         const [created] = await tx<{ id: string }[]>`
           INSERT INTO sail_trip_reviews(request_id,request_hash,owner_id,asset_id,operation,voyage_id,
             expected_revision,before_plan,after_plan,initial_availability)

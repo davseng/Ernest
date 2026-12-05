@@ -58,6 +58,43 @@ export function sailProjectPreviewWriteAccess(
   return projectAccess(request, env, digest);
 }
 
+export function sailProjectTripCommitAccess(
+  request: Request,
+  env: Record<string, string | undefined>,
+) {
+  if (env.VERCEL_ENV !== "production") return sailProjectPreviewWriteAccess(request, env);
+  const digest = env.SAIL_PROJECT_WRITE_KEY_SHA256;
+  if (!digest || digest.toLowerCase() === env.SAIL_PROJECT_KEY_SHA256?.toLowerCase())
+    return Response.json({ error: "unavailable" }, { status: 503, headers: sailProjectHeaders });
+  return projectAccess(request, env, digest);
+}
+
+export async function readSailProjectJson(request: Request, limit: number) {
+  const headers = sailProjectHeaders;
+  if (request.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !== "application/json")
+    return { response: Response.json({ error: "expected_json" }, { status: 415, headers }) };
+  const reader = request.body?.getReader();
+  if (!reader) return { response: Response.json({ error: "invalid_json" }, { status: 400, headers }) };
+  let body = "";
+  let bytes = 0;
+  const decoder = new TextDecoder();
+  try {
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      bytes += value.byteLength;
+      if (bytes > limit) {
+        await reader.cancel();
+        return { response: Response.json({ error: "payload_too_large" }, { status: 413, headers }) };
+      }
+      body += decoder.decode(value, { stream: true });
+    }
+    return { input: JSON.parse(body + decoder.decode()) as unknown };
+  } catch {
+    return { response: Response.json({ error: "invalid_json" }, { status: 400, headers }) };
+  }
+}
+
 export async function readSailProjectTrips(
   request: Request,
   env: Record<string, string | undefined>,
