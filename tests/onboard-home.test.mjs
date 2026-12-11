@@ -76,3 +76,28 @@ test("document search includes filenames and upload is a separate view", async (
   assert.doesNotMatch(found, /Other record|PDF picker/);
   assert.match(await render({view:"upload"}), /PDF picker/);
 });
+
+test("More keeps legacy records in Advanced and links to the boat guide", async () => {
+  const { AssetAppHeader } = await loadTypeScript("src/components/asset-app-header.tsx", stubs);
+  const html = renderToStaticMarkup(AssetAppHeader({assetId: asset.id, assetName: asset.name}));
+  const [main, advanced] = html.split('<summary>Advanced</summary>');
+  assert.match(main, /boat\/guide/);
+  assert.doesNotMatch(main, /Inventory|Website chat|Checklists|Voyages/);
+  assert.match(advanced, /Inventory/);
+  assert.match(advanced, /chat=new/);
+});
+
+test("guide scopes action links to the authenticated boat and rejects missing records", async () => {
+  const { default: Guide } = await loadTypeScript("src/app/assets/[id]/guide/page.tsx", {
+    ...stubs,
+    "@/data/assets": { getAsset: async (id, owner) => id === asset.id && owner === "owner" ? asset : null },
+    "next/navigation": { redirect: assert.fail, notFound: () => { throw Error("missing boat"); } },
+  });
+  const html = renderToStaticMarkup(await Guide({params: Promise.resolve(asset)}));
+  for (const path of ["procedures?view=emergency", "procedures?view=checklists", "documents?view=upload"]) {
+    assert.ok(html.includes("/assets/boat/" + path));
+  }
+  assert.match(html, /chatgpt\.com/);
+  assert.match(html, /sail\/manage/);
+  await assert.rejects(Guide({params: Promise.resolve({id:"other"})}), /missing boat/);
+});

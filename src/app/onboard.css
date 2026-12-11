@@ -58,3 +58,14 @@
 .asset-switcher-menu { max-height: calc(100dvh - 90px); overflow-y: auto; z-index: 30; }
 .asset-switcher-menu details summary { max-width: none; }
 .asset-switcher-menu .asset-switcher-item { min-height: 44px; overflow-wrap: anywhere; }
+.asset-app-actions .advanced-records > summary {
+  display: flex; width: 100%; min-height: 44px; padding: 10px 9px;
+  align-items: center; justify-content: space-between; font: 700 .86rem Arial, sans-serif;
+}
+.advanced-records > summary::after { content: "+"; }
+.advanced-records[open] > summary::after { content: "−"; }
+.usage-guide p, .usage-guide blockquote { line-height: 1.55; max-width: 68ch; }
+.usage-guide section { border-bottom: 1px solid var(--line); }
+.usage-guide blockquote { margin: 12px 0; padding: 12px 16px; border-left: 3px solid var(--teal); background: #e4f2ed; }
+.usage-guide .onboard-links { margin: 0 0 12px; border: 0; }
+.usage-guide aside { padding: 1px 18px 4px; background: white; border-radius: 12px; margin-top: 24px; }
