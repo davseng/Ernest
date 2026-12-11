@@ -5,44 +5,92 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
 <title>Ernest Library · Private connection</title>
 <style>
-body{margin:40px auto;max-width:630px;padding:0 20px;color:#183335;background:#f6f7f3;font:17px/1.5 system-ui}
-h1{font:700 2.2rem Georgia}h2{font-size:1.15rem}section{background:white;border:1px solid #dce3df;padding:16px 22px;border-radius:14px;margin:18px 0}button{border:none;border-radius:8px;padding:12px;background:#236d69;color:white;font:inherit;cursor:pointer}input{box-sizing:border-box;width:100%;font:16px monospace;padding:10px;margin-bottom:10px}code{overflow-wrap:anywhere;font-size:1rem}
+*{box-sizing:border-box}body{margin:32px auto;max-width:660px;padding:0 18px;color:#183335;background:#f6f7f3;font:16px/1.5 system-ui}
+h1{font:700 2.2rem Georgia}h2{font-size:1.15rem}section{background:white;border:1px solid #dce3df;padding:4px 18px 16px;border-radius:14px;margin:18px 0}button{border:1px solid #236d69;border-radius:10px;padding:12px;background:#236d69;color:white;font:inherit;cursor:pointer;margin:4px 0}button.secondary{background:white;color:#155652}textarea{width:100%;font:16px/1.5 monospace;word-break:break-all;padding:10px;margin-bottom:10px;border:1px solid #829995;border-radius:8px;user-select:text;-webkit-user-select:text}code{overflow-wrap:anywhere}a,[role=status]{color:#155652;font-weight:600}p:empty{display:none}
 </style></head><body>
+<main>
 <h1>Connect Ernest Library</h1>
-<p>Open this file in your own browser. It generates a key locally and sends nothing over the network. Keep this tab open until both steps are complete. Reloading clears the values.</p>
-<button id="generate">Generate one private key</button>
+<p>This browser generates both values locally. They disappear when you reload or leave this page. Keep this tab open and never paste your key into chat.</p>
+<button id="generate">Generate a new key</button>
+<noscript>Enable JavaScript to generate a key in your browser.</noscript>
+<p id="status" role="status"></p>
 <div hidden id="pair">
 <section>
 <h2>1 · Save the private key</h2>
-<p>Keep this in a password manager. Enter it only in the Ernest Library plugin’s API key field, without a Bearer prefix. Never send it in chat.</p>
-<input id="secret" type="password" readonly aria-label="Secret plugin key" autocomplete="off">
+<p>Save this in your password manager. Use it only for the Ernest Library plugin.</p>
+<textarea id="secret" rows="3" readonly hidden aria-label="Private key" autocomplete="off" spellcheck="false"></textarea>
 <button data-copy="secret">Copy private key</button>
+<button class="secondary" id="reveal" aria-controls="secret" aria-expanded="false">Show key</button>
+<p role="status" id="secret-note"></p>
 </section>
 <section>
-<h2>2 · Set the matching digest in Vercel</h2>
-<p>In the <strong>ernest</strong> project, add <code>ERNEST_LIBRARY_KEY_SHA256</code> for <strong>Production</strong> only. Paste the digest below as its value. Save and redeploy the latest Production release.</p>
-<input id="digest" readonly aria-label="SHA-256 digest">
+<h2>2 · Add the digest to Vercel</h2>
+<p>In <a href="https://vercel.com/ernest16/ernest/settings/environment-variables" target="_blank" rel="noreferrer">Ernest’s environment variables</a>, add <code>ERNEST_LIBRARY_KEY_SHA256</code> for Production only. Use the digest below as the value, save and redeploy the latest Production release.</p>
+<textarea id="digest" rows="3" readonly aria-label="SHA-256 digest" spellcheck="false"></textarea>
 <button data-copy="digest">Copy digest</button>
+<button class="secondary" id="select">Select digest</button>
+<p role="status" id="digest-note"></p>
 </section>
-<p>After redeployment, connect the plugin with the private key from step 1. Close this tab when finished.</p>
+<section>
+<h2>3 · Connect ChatGPT</h2>
+<p>After redeployment, open <a href="https://chatgpt.com/plugins/plugins_6b1c77577578819181e9dd585f76de8b" target="_blank" rel="noreferrer">Ernest Library</a>. Enter the private key from step 1 in the API key field, without a Bearer prefix.</p>
+</section>
+<button class="secondary" id="clear">Clear this page</button>
 </div>
-<p id="status" role="status"></p>
+</main>
 <script>
 const el=id=>document.getElementById(id);
 const hex=bytes=>Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
+function showSecret(show){
+ el('secret').hidden=!show;
+ el('reveal').textContent=show?'Hide key':'Show key';
+ el('reveal').setAttribute('aria-expanded',String(show));
+}
+function selectValue(id){
+ const field=el(id);
+ field.focus();
+ field.select();
+ field.setSelectionRange(0,field.value.length);
+ el(id+'-note').textContent='Use Copy in the selection menu, ⌘C on Mac or Ctrl+C on Windows. You can also press and hold the text, then choose Select All and Copy.';
+}
 el('generate').onclick=async()=>{
+ el('generate').disabled=true;
  try {
   const secret=hex(crypto.getRandomValues(new Uint8Array(32)));
   const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(secret));
   el('secret').value=secret;
   el('digest').value=hex(new Uint8Array(hash));
   el('pair').hidden=false;
-  el('generate').disabled=true;
- }catch{el('status').textContent='Download and open this file directly in a current browser.'}
+  el('generate').hidden=true;
+ }catch{
+  el('generate').disabled=false;
+  el('status').textContent='Open this page in Safari or Chrome over HTTPS.';
+ }
 };
+el('reveal').onclick=()=>{
+ showSecret(el('secret').hidden);
+ if(!el('secret').hidden)selectValue('secret');
+ else el('secret-note').textContent='';
+};
+el('select').onclick=()=>selectValue('digest');
 for(const button of document.querySelectorAll('[data-copy]'))button.onclick=async()=>{
- const field=el(button.dataset.copy);
- try{await navigator.clipboard.writeText(field.value);el('status').textContent=field.getAttribute('aria-label')+' copied.'}
- catch{field.focus();field.select();el('status').textContent='Use the browser Copy command on the selected field.'}
+ const id=button.dataset.copy;
+ try{
+  await navigator.clipboard.writeText(el(id).value);
+  el(id+'-note').textContent=id==='secret'?'Private key copied.':'Digest copied.';
+ }catch{
+  if(el(id).hidden)el(id+'-note').textContent='Clipboard access is blocked. Choose Show key to select and copy it manually.';
+  else selectValue(id);
+ }
 };
+function clearValues(){
+ for(const id of ['secret','digest']){el(id).value='';el(id+'-note').textContent=''}
+ showSecret(false);
+ el('pair').hidden=true;
+ el('generate').hidden=false;
+ el('generate').disabled=false;
+ el('status').textContent='';
+}
+el('clear').onclick=clearValues;
+window.addEventListener('pagehide',clearValues);
 </script></body></html>
