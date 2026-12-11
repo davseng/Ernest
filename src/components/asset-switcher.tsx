@@ -9,6 +9,9 @@ export function AssetSwitcher({
 }) {
   const selected = assets.find((asset) => asset.id === selectedAssetId) ?? assets[0];
 
+  if (assets.length < 2) return <span className="asset-context">{selected?.name}</span>;
+  const others = assets.filter(asset => asset.id !== selected.id);
+
   return (
     <details className="asset-switcher">
       <summary>
@@ -16,17 +19,21 @@ export function AssetSwitcher({
         <span aria-hidden="true">⌄</span>
       </summary>
       <div className="asset-switcher-menu">
-        <p className="asset-switcher-heading">Assets</p>
-        {assets.map((asset) => (
-          <Link
-            className={asset.id === selectedAssetId ? "asset-switcher-item active" : "asset-switcher-item"}
-            href={`/?asset=${encodeURIComponent(asset.id)}`}
-            key={asset.id}
-          >
-            <span>{asset.name}</span>
-            <small>{asset.type}</small>
-          </Link>
-        ))}
+        <p className="asset-switcher-heading">Current asset</p>
+        <div className="asset-switcher-item active">
+          <span>{selected.name}</span>
+          <small>{selected.type}</small>
+        </div>
+        <details key={selected.id}>
+          <summary>Other assets ({others.length})</summary>
+          {others.map(asset => (
+            <Link className="asset-switcher-item" key={asset.id}
+              href={`/?asset=${encodeURIComponent(asset.id)}`}>
+              <span>{asset.name}</span>
+              <small>{asset.type}</small>
+            </Link>
+          ))}
+        </details>
       </div>
     </details>
   );

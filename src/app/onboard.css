@@ -55,3 +55,6 @@
 .chatgpt-options { display: grid; }
 .chatgpt-options a + a { font-weight: 400; text-decoration: underline; }
 .onboard-links:has(.chatgpt-options) { align-items: flex-start; }
+.asset-switcher-menu { max-height: calc(100dvh - 90px); overflow-y: auto; z-index: 30; }
+.asset-switcher-menu details summary { max-width: none; }
+.asset-switcher-menu .asset-switcher-item { min-height: 44px; overflow-wrap: anywhere; }
