@@ -44,7 +44,7 @@ export default async function ReviewPage({
       <main className="page-wrap detail-wrap">
         <p>
           <a href={`/assets/${id}/reviews`}>All reviews</a> ·{" "}
-          <a href={`/?asset=${id}`}>Back to chat</a>
+          <a href={`/?asset=${id}&chat=new`}>Back to chat</a>
         </p>
         <p>Original request: {review.request}</p>
         <ReviewForm

@@ -1,0 +1,54 @@
+.onboard {
+  width: min(760px, calc(100% - 32px));
+  margin: clamp(20px, 4vw, 40px) auto 72px;
+  overflow-wrap: anywhere;
+}
+.onboard h1 { font-size: clamp(2rem, 5vw, 2.8rem); margin-bottom: 20px; }
+.onboard h2 { font-size: 1.2rem; margin: 24px 0 12px; }
+.onboard a, .task-tabs a { text-decoration: none; }
+.distress-link, .run-list a, .onboard-grid a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: white;
+  border: 1px solid #cad8d5;
+  border-radius: 14px;
+  padding: 14px 18px;
+  font-weight: 700;
+}
+.distress-link { background: #9b302b; color: white; border: none; min-height: 52px; }
+.distress-link span { font-size: 1.5rem; line-height: 1; }
+.onboard-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 12px 0 24px; }
+.onboard-grid a { flex-direction: column; justify-content: center; color: #155652; min-height: 104px; }
+.onboard-grid a:hover, .run-list a:hover { background: #e4f2ed; }
+.run-list { display: grid; gap: 8px; }
+.run-list small { display: block; color: #4e6563; font-weight: normal; margin-top: 4px; }
+.run-list strong { color: #155652; white-space: nowrap; }
+.onboard-links, .task-tabs, .vault-find { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 16px 0; }
+.onboard-links { justify-content: space-between; border-top: 1px solid var(--line); }
+.onboard-links a, .task-tabs a { display: inline-flex; align-items: center; min-height: 46px; font-weight: 700; color: #155652; }
+.task-tabs a { border: 1px solid var(--line); background: white; padding: 10px 14px; border-radius: 10px; }
+.task-tabs a:first-child[href*="emergency"] { color: #92231b; border-color: #c26e67; }
+.task-tabs a[aria-current] { background: #155652; color: white; }
+.task-tabs a:first-child[href*="emergency"][aria-current] { background: #92231b; color: white; }
+.vault-find input { flex: 1; min-width: 0; border-radius: 10px; border: 1px solid #829995; padding: 13px; font: inherit; }
+.vault-find button, .checklist-runner-header a { min-height: 46px; }
+.asset-app-actions .manage-menu-panel { max-height: calc(100dvh - 90px); overflow-y: auto; }
+.asset-app-actions .manage-menu-panel a { min-height: 44px; display: flex; align-items: center; }
+.asset-app-actions .manage-menu summary { width: 56px; }
+@media (max-width: 660px) {
+  .onboard-grid, .onboard .task-tabs { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+  .task-tabs a { justify-content: center; font-size: .94rem; padding: 10px; }
+  .onboard-grid a { padding: 12px 4px; min-height: 88px; gap: 8px; }
+  .onboard-links { font-size: .9rem; }
+  .asset-app-header-left .asset-switcher { min-width: 0; }
+  .asset-app-header-left .asset-switcher-label { max-width: calc(100vw - 274px); }
+  .asset-app-header-left .asset-context { max-width: calc(100vw - 248px); }
+  .vault-upload-item { display: flex; flex-direction: column; overflow-wrap: anywhere; }
+}
+.asset-switcher summary { min-height: 44px; }
+.vault-upload-item strong { white-space: normal; overflow-wrap: anywhere; }
+.vault-upload-item span { font-size: .9rem; overflow-wrap: anywhere; }
+.vault-upload-item span:has(a) { grid-column: 1 / -1; }
+.vault-upload-item a { display: inline-block; padding: 12px 0; color: var(--teal); }

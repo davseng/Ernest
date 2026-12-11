@@ -27,7 +27,7 @@ function status(document: Awaited<ReturnType<typeof getDocumentsForAsset>>[numbe
 
 export default async function DocumentsPage({ params, searchParams }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ saved?: string }>;
+  searchParams: Promise<{ saved?: string; view?: string; q?: string }>;
 }) {
   const { id } = await params;
   const query = await searchParams;
@@ -35,7 +35,10 @@ export default async function DocumentsPage({ params, searchParams }: {
   if (!session?.user?.id) redirect("/sign-in");
   const asset = await getAsset(id, session.user.id);
   if (!asset) notFound();
-  const documents = await getDocumentsForAsset(id, session.user.id);
+  const all = await getDocumentsForAsset(id, session.user.id);
+  const term = typeof query.q === "string" ? query.q.trim().toLowerCase() : "";
+  const documents = all.filter(doc => [doc.title, doc.originalFilename].some(value => value?.toLowerCase().includes(term)));
+  const upload = query.view === "upload";
   const inbox = documents.filter((document) => !document.extractedAt || document.extractionError);
   const ready = documents.filter((document) => document.extractedAt && !document.extractionError);
 
@@ -43,20 +46,21 @@ export default async function DocumentsPage({ params, searchParams }: {
     <div className="app-shell">
       <AssetAppHeader assetId={id} assetName={asset.name} email={session.user.email} />
       <main className="page-wrap detail-wrap">
-        <section className="asset-header">
-          <div>
-            <p className="eyebrow">Documents</p>
-            <div className="title-row"><h1>Document Vault</h1><span className="type-pill">{documents.length}</span></div>
-            <p className="asset-summary detail-summary">Add documents first. Ernest keeps the originals private and lets you process or organize them when you are ready.</p>
-          </div>
-          <dl className="asset-facts">
-            <div><dt>Inbox</dt><dd>{inbox.length}</dd></div>
-            <div><dt>Ready</dt><dd>{ready.length}</dd></div>
-          </dl>
-        </section>
-
+        <h1>{upload ? "Upload PDF" : "Documents"}</h1>
+        <nav className="task-tabs" aria-label="Documents">
+          <Link href={`/assets/${id}/documents`} aria-current={!upload ? "page" : undefined}>Find a document</Link>
+          <Link href={`/assets/${id}/documents?view=upload`} aria-current={upload ? "page" : undefined}>Upload PDF</Link>
+        </nav>
+        {upload ? <DocumentUploadPanel assetId={id} /> :
+          <form className="vault-find" key={term} method="get">
+            <input type="search" aria-label="Title or filename" placeholder="Title or filename" name="q" defaultValue={query.q} />
+            <button className="primary-button" type="submit">Find</button>
+          </form>}
+        {term && <p>{documents.length} matches · <Link href={`/assets/${id}/documents`}>Clear search</Link></p>}
+        <p className="muted">Originals are private. Processing makes text searchable on this site. Access in ChatGPT is unconfirmed.</p>
         {query.saved === "deleted" ? <p className="write-result success">✓ Document deleted. The vault and search index have been updated.</p> : null}
 
+        {upload && <details className="editor-card"><summary>Import from Google Drive or a web link</summary>
         <section className="editor-card add-system">
           <div className="section-heading">
             <p className="eyebrow">Recommended capture workflow</p>
@@ -73,16 +77,17 @@ export default async function DocumentsPage({ params, searchParams }: {
           <GoogleDriveInboxPanel assetId={id} configured={googleDriveConfigured()} />
         </section>
 
+          <DocumentUrlImportForm assetId={id} />
+        </details>}
+        {!term && inbox.length > 0 && (
         <section className="editor-card add-system">
           <DocumentInboxProcessor assetId={id} waiting={inbox.filter((document) => !document.extractionError).length} />
         </section>
 
-        <DocumentUploadPanel assetId={id} />
-        <DocumentUrlImportForm assetId={id} />
-
+        )}
         <section className="systems-section">
           <div className="section-heading"><p className="eyebrow">Inbox</p><h2>Needs processing or review</h2><p>{inbox.length ? `${inbox.length} document${inbox.length === 1 ? "" : "s"} waiting.` : "Nothing is waiting."}</p></div>
-          {inbox.length === 0 ? <p className="empty-log">New uploads appear here automatically.</p> : <div className="log-list">
+          {inbox.length === 0 ? <p className="empty-log">No pending documents.</p> : <div className="log-list">
             {inbox.map((document) => <article className="log-entry vault-inbox-entry" key={document.id}>
               <div className="log-entry-meta"><span>{document.extractionError ? "NEEDS ATTENTION" : "NEW · NEEDS PROCESSING"}</span><time dateTime={document.createdAt.toISOString()}>{document.createdAt.toLocaleString()}</time></div>
               <h3><Link href={`/assets/${id}/documents/${document.id}`}>{document.title}</Link></h3>
@@ -95,8 +100,8 @@ export default async function DocumentsPage({ params, searchParams }: {
         </section>
 
         <section className="systems-section">
-          <div className="section-heading"><p className="eyebrow">Ready knowledge</p><h2>Processed documents</h2><p>{ready.length} searchable source{ready.length === 1 ? "" : "s"}.</p></div>
-          {ready.length === 0 ? <p className="empty-log">No processed documents yet.</p> : <div className="log-list">
+          <div className="section-heading"><p className="eyebrow">Searchable on this site</p><h2>Processed documents</h2><p>{ready.length} searchable source{ready.length === 1 ? "" : "s"}.</p></div>
+          {ready.length === 0 ? <p className="empty-log">No processed documents to show.</p> : <div className="log-list">
             {ready.map((document) => <article className="log-entry" key={document.id}>
               <div className="log-entry-meta"><span>{document.sourceType === "url" ? "URL" : document.sourceType === "google_drive" ? "DRIVE" : "UPLOAD"}</span><time dateTime={document.createdAt.toISOString()}>{document.createdAt.toLocaleString()}</time></div>
               <h3><Link href={`/assets/${id}/documents/${document.id}`}>{document.title}</Link></h3>

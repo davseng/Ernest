@@ -1,3 +1,5 @@
+import { OnboardHome } from "@/components/onboard-home";
+import { getProcedures } from "@/data/procedures";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
@@ -21,6 +23,13 @@ export default async function Home({ searchParams }: { searchParams?: Promise<{ 
   }
 
   const selectedAsset = assets.find((asset) => asset.id === query?.asset) ?? assets[0];
+  if (query?.chat === undefined) {
+    const procedures = await getProcedures(selectedAsset.id, session.user.id);
+    return <div className="app-shell">
+      <AssetAppHeader assetId={selectedAsset.id} assetName={selectedAsset.name} email={session.user.email} assets={assets} />
+      <OnboardHome assetId={selectedAsset.id} name={selectedAsset.name} procedures={procedures} />
+    </div>;
+  }
   const recentConversations = await listConversations(selectedAsset.id, session.user.id);
   const selectedConversation = query?.chat ? recentConversations.find((conversation) => conversation.id === query.chat) : undefined;
   const initialMessages = selectedConversation ? await getConversationMessages(selectedConversation.id, selectedAsset.id, session.user.id) : [];

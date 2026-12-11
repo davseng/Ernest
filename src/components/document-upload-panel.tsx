@@ -15,6 +15,7 @@ type UploadStatus = {
   name: string;
   state: "waiting" | "uploading" | "done" | "error";
   message?: string;
+  documentId?: string;
 };
 
 export function DocumentUploadPanel({ assetId }: { assetId: string }) {
@@ -45,18 +46,16 @@ export function DocumentUploadPanel({ assetId }: { assetId: string }) {
       return;
     }
 
-    const invalid = selected.find((file) => file.size > MAX_FILE_BYTES || (!file.name.toLowerCase().endsWith(".pdf") && file.type !== "application/pdf"));
-    if (invalid) {
-      setError(invalid.size > MAX_FILE_BYTES ? `${invalid.name} is larger than 20 MB.` : `${invalid.name} is not a PDF.`);
-      return;
-    }
-
     setBusy(true);
     setUploads(selected.map((file) => ({ name: file.name, state: "waiting" })));
     let completed = 0;
 
     for (let index = 0; index < selected.length; index += 1) {
       const file = selected[index];
+      if (file.size > MAX_FILE_BYTES || (!file.name.toLowerCase().endsWith(".pdf") && file.type !== "application/pdf")) {
+        patchStatus(index, { state: "error", message: file.size > MAX_FILE_BYTES ? "Larger than 20 MB" : "Choose a PDF" });
+        continue;
+      }
       try {
         patchStatus(index, { state: "uploading", message: "Preparing secure upload…" });
         // Use one canonical content type for signed R2 PUTs. Safari/iPad and desktop
@@ -83,7 +82,7 @@ export function DocumentUploadPanel({ assetId }: { assetId: string }) {
         if (!response.ok) throw new Error(`Private storage rejected the upload (${response.status}).`);
 
         patchStatus(index, { state: "uploading", message: "Saving document record…" });
-        await completeDirectUpload(assetId, {
+        const saved = await completeDirectUpload(assetId, {
           storageKey: prepared.storageKey,
           title: prepared.title,
           filename: file.name,
@@ -91,7 +90,7 @@ export function DocumentUploadPanel({ assetId }: { assetId: string }) {
           expectedSizeBytes: file.size,
         });
         completed += 1;
-        patchStatus(index, { state: "done", message: `✓ Added as “${prepared.title}” · needs processing` });
+        patchStatus(index, { state: "done", documentId: saved.documentId, message: `✓ Original saved as “${prepared.title}” · needs processing` });
       } catch (uploadError) {
         console.error(uploadError);
         patchStatus(index, {
@@ -103,21 +102,21 @@ export function DocumentUploadPanel({ assetId }: { assetId: string }) {
 
     setBusy(false);
     if (completed > 0) {
-      setSummary(`✓ ${completed} of ${selected.length} ${selected.length === 1 ? "document" : "documents"} added to the vault.`);
+      setSummary(`✓ ${completed} of ${selected.length} ${selected.length === 1 ? "document" : "documents"} saved.${completed < selected.length ? " Select only failed files to retry." : ""}`);
       formElement.reset();
       router.refresh();
     } else {
-      setError("No documents were added. Review the errors below and try again.");
+      setError("No documents were added. Check the individual file errors and try again.");
     }
   }
 
   return (
     <details className="editor-card add-system" open>
-      <summary>Add documents to the vault</summary>
+      <summary>Choose PDFs</summary>
       <div className="document-ingest-grid">
         <form className="compact-form" onSubmit={upload}>
-          <h3>Drop in PDFs now. Organize later.</h3>
-          <label>PDFs<input name="files" type="file" accept="application/pdf,.pdf" multiple required /></label>
+
+          <label>PDFs<input disabled={busy} name="files" type="file" accept="application/pdf,.pdf" multiple required /></label>
           <p>Select up to {MAX_BATCH_FILES} PDFs at once · 20 MB maximum per file. Ernest uses each filename as the starting title, preserves the original privately, and puts new files into the processing inbox.</p>
           {error ? <p className="error-notice">{error}</p> : null}
           {summary ? <p className="write-result success">{summary}</p> : null}
@@ -125,9 +124,13 @@ export function DocumentUploadPanel({ assetId }: { assetId: string }) {
             <div className={`vault-upload-item ${item.state}`} key={`${item.name}-${index}`}>
               <strong>{item.name}</strong>
               <span>{item.message ?? (item.state === "waiting" ? "Waiting…" : item.state)}</span>
+              {item.documentId && <span>
+                <a target="_blank" rel="noreferrer" href={`/assets/${assetId}/documents/${item.documentId}/original`}>Open original ↗</a>
+                {" · "}<a href={`/assets/${assetId}/documents/${item.documentId}`} target="_blank" rel="noreferrer">Review and process ↗</a>
+              </span>}
             </div>
           ))}</div> : null}
-          <button className="primary-button" type="submit" disabled={busy}>{busy ? "Adding documents…" : "Add PDFs to vault"}</button>
+          <button className="primary-button" type="submit" disabled={busy}>{busy ? "Adding documents…" : "Upload PDFs"}</button>
         </form>
       </div>
     </details>
