@@ -24,27 +24,27 @@ export function AssetAppHeader({ assetId, assetName, email, assets }: {
         <details className="manage-menu">
           <summary aria-label={`More for ${assetName}`} title="More">More</summary>
           <div className="manage-menu-panel">
-            <p>{assetName} · Website records</p>
-            <Link href={`/assets/${assetId}/procedures?view=emergency`}>Emergency procedures</Link>
-            <Link href={`/assets/${assetId}/procedures?view=checklists`}>Checklists</Link>
-            <Link href={`${homeHref}&chat=new`}>Website chat &amp; history</Link>
-            <Link href="/sail/manage">Sail Far Better · Voyages</Link>
-            <Link href={`/assets/${assetId}/summary`}>Boat knowledge</Link>
-            <Link href={`/assets/${assetId}/history`}>Maintenance history</Link>
-            <Link href={`/assets/${assetId}/survey`}>Survey A/B status</Link>
-            <Link href={`/assets/${assetId}/reviews`}>Updates and reviews</Link>
-            <Link href={`/assets/${assetId}/knowledge`}>Equipment</Link>
-            <Link href={`/assets/${assetId}/inventory`}>Inventory</Link>
-            <Link href={`/assets/${assetId}/procedures`}>Procedures</Link>
-            <Link href={`/assets/${assetId}/evidence`}>Evidence</Link>
-            <Link href={`/assets/${assetId}/documents`}>Documents</Link>
-            <Link href={`/assets/${assetId}`}>Asset settings</Link>
+            <p>{assetName}</p>
+            <Link href={`/assets/${assetId}/guide`}>How to use Ernest</Link>
+            <Link href={`/assets/${assetId}/reviews`}>Updates &amp; reviews</Link>
+            <Link href={`/assets/${assetId}`}>Boat settings</Link>
             <a href={`/assets/${assetId}/export`}>Download backup</a>
-            {process.env.VERCEL_ENV === "preview" ? <>
-              <a href={`/assets/${assetId}/offline-export`}>Offline POC package</a>
-              <a href="/offline-poc.html">Offline retrieval test</a>
-              <a href="/offline-runtime-preview.html">Boat runtime preview</a>
-            </> : null}
+            <details className="advanced-records">
+              <summary>Advanced</summary>
+              <p>Website records</p>
+              <Link href={`/assets/${assetId}/summary`}>Boat knowledge</Link>
+              <Link href={`/assets/${assetId}/history`}>Maintenance history</Link>
+              <Link href={`/assets/${assetId}/survey`}>Survey A/B status</Link>
+              <Link href={`/assets/${assetId}/knowledge`}>Equipment</Link>
+              <Link href={`/assets/${assetId}/inventory`}>Inventory</Link>
+              <Link href={`/assets/${assetId}/evidence`}>Evidence</Link>
+              <Link href={`${homeHref}&chat=new`}>Website chat &amp; history</Link>
+              {process.env.VERCEL_ENV === "preview" ? <>
+                <a href={`/assets/${assetId}/offline-export`}>Offline POC package</a>
+                <a href="/offline-poc.html">Offline retrieval test</a>
+                <a href="/offline-runtime-preview.html">Boat runtime preview</a>
+              </> : null}
+            </details>
           </div>
         </details>
         <AccountMenu email={email} compact />
