@@ -44,7 +44,7 @@ export default async function Guide({ params }: { params: Promise<{ id: string }
       <section>
         <h2>Find or add a manual here</h2>
         <p>Search by title or filename to open the original. After uploading a PDF, select <strong>Review and process</strong> to make its text searchable on this site.</p>
-        <p>Uploading here doesn’t guarantee ChatGPT can read the file. To discuss a diagram right away, attach the PDF or a screenshot in your Ernest conversation.</p>
+        <p>With Ernest Library connected in ChatGPT, ask Ernest to find the manual and cite the PDF page. For a diagram, ask to inspect the page image. If the connection is unavailable, attach the relevant page in chat.</p>
         <div className="task-tabs">
           <Link href={`${base}/documents`}>Find a document</Link>
           <Link href={`${base}/documents?view=upload`}>Upload PDF</Link>

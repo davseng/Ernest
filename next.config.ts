@@ -3,7 +3,7 @@ import type { NextConfig } from "next";
 const publicHost = [{ type: "host" as const, value: "sailfarbetter\\.com" }];
 const nextConfig: NextConfig = {
   poweredByHeader: false,
-  serverExternalPackages: ["pdfjs-dist"],
+  serverExternalPackages: ["pdfjs-dist", "@napi-rs/canvas"],
   async redirects() {
     return [
       {
