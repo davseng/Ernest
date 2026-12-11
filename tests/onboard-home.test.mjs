@@ -29,6 +29,7 @@ test("Home opens the selected boat without loading chat history", async () => {
   const html = renderToStaticMarkup(await Home({}));
   assert.match(html, /boat\/procedures\?view=emergency/);
   assert.match(html, /boat\/documents\?view=upload/);
+  assert.match(html, /href="https:\/\/chatgpt\.com\/"/);
   assert.match(html, /leave\/run.*arrival\/run/);
   assert.doesNotMatch(html, /urgent\/run/);
 });
