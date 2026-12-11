@@ -1,3 +1,4 @@
+import { OpenChatGPT } from "@/components/open-chatgpt";
 import Link from "next/link";
 import type { ProcedureRecord } from "@/data/procedures";
 
@@ -37,7 +38,7 @@ export function OnboardHome({ assetId, name, procedures }: { assetId: string; na
       <RunList assetId={assetId} items={shortcuts.length ? shortcuts : lists.slice(0,4)} />
     </section>}
     <nav className="onboard-links" aria-label="Planning and conversation">
-      <a href="https://chatgpt.com/" target="_blank" rel="noreferrer">Open ChatGPT ›</a>
+      <OpenChatGPT />
       <Link href="/sail/manage">Sail Far Better ›</Link>
     </nav>
   </main>;
