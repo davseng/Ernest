@@ -48,6 +48,7 @@ export default async function Guide({ params }: { params: Promise<{ id: string }
         <div className="task-tabs">
           <Link href={`${base}/documents`}>Find a document</Link>
           <Link href={`${base}/documents?view=upload`}>Upload PDF</Link>
+          <a href="/library-key" target="_blank" rel="noreferrer">Set up Ernest Library</a>
         </div>
       </section>
 

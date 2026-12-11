@@ -7,7 +7,7 @@ copy of the library, embeddings job or trip authorization changes are needed.
 
 ## Connect
 
-1. Open docs/ernest-library-key.html locally. Generate a fresh key and save it
+1. Sign in at https://ernest.sailfarbetter.com/library-key or open docs/ernest-library-key.html locally. Generate a fresh key and save it
    privately. The digest is SHA-256 of the 64 lowercase hex characters as UTF-8.
 2. In Vercel, confirm SAIL_PROJECT_OWNER_ID and SAIL_PROJECT_ASSET_ID still
    identify the intended owner and boat. Set ERNEST_LIBRARY_KEY_SHA256 to
