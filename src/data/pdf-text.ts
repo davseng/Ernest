@@ -24,7 +24,7 @@ type PositionedText = {
   width: number;
 };
 
-async function ensurePdfWorker() {
+export async function ensurePdfWorker() {
   const runtime = globalThis as PdfJsGlobal;
   if (runtime.pdfjsWorker?.WorkerMessageHandler) return;
 

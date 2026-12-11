@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+<title>Ernest Library · Private connection</title>
+<style>
+body{margin:40px auto;max-width:630px;padding:0 20px;color:#183335;background:#f6f7f3;font:17px/1.5 system-ui}
+h1{font:700 2.2rem Georgia}h2{font-size:1.15rem}section{background:white;border:1px solid #dce3df;padding:16px 22px;border-radius:14px;margin:18px 0}button{border:none;border-radius:8px;padding:12px;background:#236d69;color:white;font:inherit;cursor:pointer}input{box-sizing:border-box;width:100%;font:16px monospace;padding:10px;margin-bottom:10px}code{overflow-wrap:anywhere;font-size:1rem}
+</style></head><body>
+<h1>Connect Ernest Library</h1>
+<p>Open this file in your own browser. It generates a key locally and sends nothing over the network. Keep this tab open until both steps are complete. Reloading clears the values.</p>
+<button id="generate">Generate one private key</button>
+<div hidden id="pair">
+<section>
+<h2>1 · Save the private key</h2>
+<p>Keep this in a password manager. Enter it only in the Ernest Library plugin’s API key field, without a Bearer prefix. Never send it in chat.</p>
+<input id="secret" type="password" readonly aria-label="Secret plugin key" autocomplete="off">
+<button data-copy="secret">Copy private key</button>
+</section>
+<section>
+<h2>2 · Set the matching digest in Vercel</h2>
+<p>In the <strong>ernest</strong> project, add <code>ERNEST_LIBRARY_KEY_SHA256</code> for <strong>Production</strong> only. Paste the digest below as its value. Save and redeploy the latest Production release.</p>
+<input id="digest" readonly aria-label="SHA-256 digest">
+<button data-copy="digest">Copy digest</button>
+</section>
+<p>After redeployment, connect the plugin with the private key from step 1. Close this tab when finished.</p>
+</div>
+<p id="status" role="status"></p>
+<script>
+const el=id=>document.getElementById(id);
+const hex=bytes=>Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
+el('generate').onclick=async()=>{
+ try {
+  const secret=hex(crypto.getRandomValues(new Uint8Array(32)));
+  const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(secret));
+  el('secret').value=secret;
+  el('digest').value=hex(new Uint8Array(hash));
+  el('pair').hidden=false;
+  el('generate').disabled=true;
+ }catch{el('status').textContent='Download and open this file directly in a current browser.'}
+};
+for(const button of document.querySelectorAll('[data-copy]'))button.onclick=async()=>{
+ const field=el(button.dataset.copy);
+ try{await navigator.clipboard.writeText(field.value);el('status').textContent=field.getAttribute('aria-label')+' copied.'}
+ catch{field.focus();field.select();el('status').textContent='Use the browser Copy command on the selected field.'}
+};
+</script></body></html>

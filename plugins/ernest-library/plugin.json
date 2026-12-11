@@ -1,0 +1,22 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "ernest-library",
+  "version": "1.0.0",
+  "description": "Search the private Far Better library in Ernest and cite text and diagrams from specific PDF pages.",
+  "author": { "name": "Sail Far Better" },
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Ernest Library",
+        "shortDescription": "Read Far Better manuals",
+        "longDescription": "Search the live document catalog, inspect individual PDF pages and trace answers to the original onboard references. Requires a private Ernest library key.",
+        "developerName": "Sail Far Better",
+        "category": "Productivity",
+        "logo": "./assets/ernest.png",
+        "composerIcon": "./assets/ernest.png",
+        "brandColor": "#236D69",
+        "defaultPrompt": "Find the relevant Far Better manual and cite the exact PDF page."
+      }
+    }
+  }
+}
