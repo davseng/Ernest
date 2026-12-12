@@ -2,10 +2,19 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
+import { chartUrl } from "./noaa.mjs";
 import type { Map } from "leaflet";
 
 const views = { coast: 9, approach: 12, harbor: 15 };
-const service = "https://gis.charttools.noaa.gov/arcgis/rest/services/MCS/ENCOnline/MapServer";
+function blank(image: HTMLImageElement) {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 128;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return false;
+  ctx.drawImage(image, 0, 0, 128, 128);
+  const pixels = ctx.getImageData(0, 0, 128, 128).data;
+  return pixels.every((value, index) => value === pixels[index % 4]);
+}
 type Place = { address: string; location: { x: number; y: number } };
 function valid(lat: number, lon: number) {
   return Math.abs(lat) <= 85 && Math.abs(lon) <= 180;
@@ -24,6 +33,7 @@ export default function Chart() {
   const map = useRef<Map | null>(null);
   const [center, setCenter] = useState("");
   const [level, setLevel] = useState(zoom as number);
+  const [source, setSource] = useState("");
   const [status, setStatus] = useState("");
   const [message, setMessage] = useState("");
   const [places, setPlaces] = useState<Place[]>([]);
@@ -61,30 +71,40 @@ export default function Chart() {
         const sw = L.CRS.EPSG3857.project(bounds.getSouthWest());
         const ne = L.CRS.EPSG3857.project(bounds.getNorthEast());
         const size = m.getSize();
-        const query = new URLSearchParams({
-          bbox: [sw.x,sw.y,ne.x,ne.y].join(","), bboxSR:"3857", imageSR:"3857",
-          size: [size.x,size.y].join(","), format:"png32", transparent:"false", f:"image"
-        });
-        function load(fallback: boolean) {
-          const url = service + (fallback ? "/exts/MaritimeChartService/MapServer" : "") + "/export?" + query;
+        const bbox = [sw.x,sw.y,ne.x,ne.y];
+        function load(paper: boolean, cors = true) {
+          const url = chartUrl(bbox, size.x, size.y, paper);
           function fail() {
             if (generation !== id) return;
             clearTimeout(timer);
             layer?.remove();
-            if (!fallback) load(true);
+            if (!paper) load(true);
             else {
               generation++;
               setStatus("Chart unavailable. Try again or open NOAA ENC Online below.");
             }
           }
-          const image = L.imageOverlay(url, bounds, { alt:"NOAA electronic navigational chart" });
+          const image = L.imageOverlay(url, bounds, { crossOrigin: cors ? "anonymous" : false, alt:"NOAA electronic navigational chart" });
           layer = image;
           image.once("load", () => {
             if (generation !== id || image !== layer) return;
             clearTimeout(timer);
+            const el = image.getElement();
+            if (!el || el.naturalWidth !== size.x || el.naturalHeight !== size.y || (cors && blank(el))) {
+              fail();
+              return;
+            }
+            setSource(paper ? "NOAA Chart Display" : "NOAA ENC");
             setStatus("");
           });
-          image.once("error", () => { if (image === layer) fail(); });
+          image.once("error", () => {
+            if (image !== layer || generation !== id) return;
+            // Some WMS hosts permit display but disallow canvas access.
+            if (!cors) return fail();
+            clearTimeout(timer);
+            image.remove();
+            load(paper, false);
+          });
           timer = setTimeout(fail, 10000);
           image.addTo(m);
         }
@@ -156,7 +176,7 @@ export default function Chart() {
       {status && <div className="notice" role="status">{status}
         {status.startsWith("Chart unavailable") && <button onClick={()=>map.current?.fire("moveend")}>Retry</button>}
       </div>}
-      <span>NOAA ENC</span>
+      {!status && source && <span>{source}</span>}
     </div>
     <div className="center"><div>{center === "32.75500, -79.88000" && <strong>{bad ? "Invalid link. " : ""}Example · Charleston Harbor<br/></strong>}{center}</div>
       <button onClick={share}>Share view</button></div>
