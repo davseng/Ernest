@@ -9,6 +9,6 @@ export function chartUrl(bbox, width, height, depth = "ft") {
       DynamicParameters: { Parameter: [{ name: "DisplayDepthUnits", value: depth === "ft" ? 2 : 1 }] },
     }}),
   });
-  return "https://gis.charttools.noaa.gov/arcgis/rest/services/MCS/" + service +
+  return "https://gis.charttools.noaa.gov/arcgis/rest/services/MCS/NOAAChartDisplay" +
     "/MapServer/exts/MaritimeChartService/MapServer/export?" + query;
 }
