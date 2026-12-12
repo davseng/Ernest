@@ -32,6 +32,11 @@ export default async function Guide({ params }: { params: Promise<{ id: string }
       </section>
 
       <section>
+        <h2>Review NOAA charts</h2>
+        <p>Search for a place or open a chart link from ChatGPT. Switch between Coast, Approach and Harbor to explore the area yourself. Keep Garmin primary for planning and navigation.</p>
+        <div className="task-tabs"><Link href="/charts">NOAA charts and ChatGPT instructions</Link></div>
+      </section>
+      <section>
         <h2>Follow steps on the Ernest website</h2>
         <p>Start a checklist before departure or arrival. For a specific task, open a procedure. Leaving a run clears your checkmarks. Completing it leaves the master unchanged and creates no maintenance entry.</p>
         <div className="task-tabs">

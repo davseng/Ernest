@@ -1,0 +1,169 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import type { Map } from "leaflet";
+
+const views = { coast: 9, approach: 12, harbor: 15 };
+const service = "https://gis.charttools.noaa.gov/arcgis/rest/services/MCS/ENCOnline/MapServer";
+type Place = { address: string; location: { x: number; y: number } };
+function valid(lat: number, lon: number) {
+  return Math.abs(lat) <= 85 && Math.abs(lon) <= 180;
+}
+function coordinate(value: string | null) {
+  return value && /^[+-]?\d+(\.\d+)?$/.test(value.trim()) ? Number(value) : NaN;
+}
+
+export default function Chart() {
+  const params = useSearchParams();
+  const lat = coordinate(params.get("lat")), lon = coordinate(params.get("lon"));
+  const view = params.get("view");
+  const customZoom = Number(params.get("zoom"));
+  const zoom = Number.isInteger(customZoom) && customZoom >= 5 && customZoom <= 17 ? customZoom : view === "coast" || view === "harbor" ? views[view] : views.approach;
+  const target = useRef<HTMLDivElement>(null);
+  const map = useRef<Map | null>(null);
+  const [center, setCenter] = useState("");
+  const [level, setLevel] = useState(zoom as number);
+  const [status, setStatus] = useState("");
+  const [message, setMessage] = useState("");
+  const [places, setPlaces] = useState<Place[]>([]);
+  const [link, setLink] = useState("");
+  const [origin, setOrigin] = useState("");
+  const searchId = useRef(0);
+  const bad = !valid(lat, lon) && (params.has("lat") || params.has("lon"));
+
+  useEffect(() => {
+    let stopped = false;
+    let cleanup = () => {};
+    import("leaflet").then(L => {
+      if (stopped || !target.current) return;
+      const m = L.map(target.current, { minZoom: 5, maxZoom: 17, attributionControl: false });
+      map.current = m;
+      setOrigin(window.location.origin);
+      m.setView(valid(lat,lon) ? [lat,lon] : [32.755,-79.88], zoom);
+      let layer: ReturnType<typeof L.imageOverlay> | undefined;
+      let timer: ReturnType<typeof setTimeout>;
+      let generation = 0;
+      function clear() {
+        generation++;
+        clearTimeout(timer);
+        layer?.remove();
+      }
+      function draw() {
+        clear();
+        const id = generation;
+        const c = m.getCenter().wrap();
+        setCenter(c.lat.toFixed(5) + ", " + c.lng.toFixed(5));
+        setLevel(m.getZoom());
+        setLink("");
+        setStatus("Loading NOAA chart…");
+        const bounds = m.getBounds();
+        const sw = L.CRS.EPSG3857.project(bounds.getSouthWest());
+        const ne = L.CRS.EPSG3857.project(bounds.getNorthEast());
+        const size = m.getSize();
+        const query = new URLSearchParams({
+          bbox: [sw.x,sw.y,ne.x,ne.y].join(","), bboxSR:"3857", imageSR:"3857",
+          size: [size.x,size.y].join(","), format:"png32", transparent:"false", f:"image"
+        });
+        function load(fallback: boolean) {
+          const url = service + (fallback ? "/exts/MaritimeChartService/MapServer" : "") + "/export?" + query;
+          function fail() {
+            if (generation !== id) return;
+            clearTimeout(timer);
+            layer?.remove();
+            if (!fallback) load(true);
+            else {
+              generation++;
+              setStatus("Chart unavailable. Try again or open NOAA ENC Online below.");
+            }
+          }
+          const image = L.imageOverlay(url, bounds, { alt:"NOAA electronic navigational chart" });
+          layer = image;
+          image.once("load", () => {
+            if (generation !== id || image !== layer) return;
+            clearTimeout(timer);
+            setStatus("");
+          });
+          image.once("error", () => { if (image === layer) fail(); });
+          timer = setTimeout(fail, 10000);
+          image.addTo(m);
+        }
+        load(false);
+      }
+      m.on("moveend", draw);
+      const observer = new ResizeObserver(() => {
+        const el = m.getContainer();
+        const size = m.getSize();
+        if (el.clientWidth !== size.x || el.clientHeight !== size.y) m.invalidateSize();
+      });
+      observer.observe(target.current);
+      draw();
+      cleanup = () => { clear(); observer.disconnect(); m.remove(); map.current = null; };
+    });
+    return () => { stopped = true; cleanup(); };
+  }, [lat, lon, zoom]);
+
+  function go(y: number, x: number) {
+    setPlaces([]);
+    setMessage("");
+    map.current?.setView([y,x],zoom,{ animate:false });
+  }
+  async function search(term: string) {
+    const id = ++searchId.current;
+    setPlaces([]);
+    if (!term) return;
+    if (/^[\d.,+\s-]+$/.test(term)) {
+      const coords = term.split(/\s*,\s*|\s+/).map(coordinate);
+      if (coords.length === 2 && valid(coords[0],coords[1])) go(coords[0],coords[1]);
+      else setMessage("Use decimal latitude, longitude. Example 32.755, -79.88");
+      return;
+    }
+    setMessage("Searching…");
+    try {
+      const query = new URLSearchParams({ SingleLine:term, f:"json", maxLocations:"5", outSR:"4326" });
+      const res = await fetch("https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/findAddressCandidates?" + query, {signal:AbortSignal.timeout(10000)});
+      const data = await res.json();
+      const results = data.candidates.filter((p: Place) => valid(p.location.y,p.location.x));
+      if (id !== searchId.current) return;
+      setPlaces(results);
+      setMessage(results.length ? "Choose a place · Esri" : "No matches. Try adding a state or enter coordinates.");
+    } catch {
+      if (id === searchId.current) setMessage("Place search unavailable. Enter decimal coordinates instead.");
+    }
+  }
+  function share() {
+    const c = map.current?.getCenter().wrap();
+    if (!c) return;
+    const url = new URL(location.pathname, location.origin);
+    url.searchParams.set("lat",c.lat.toFixed(5));
+    url.searchParams.set("lon",c.lng.toFixed(5));
+    url.searchParams.set("view",level < 11 ? "coast" : level < 14 ? "approach" : "harbor");
+    if (!Object.values(views).some(z => z === level)) url.searchParams.set("zoom", String(level));
+    setLink(url.href);
+  }
+  return <>
+    <form onSubmit={e=>{e.preventDefault(); void search(String(new FormData(e.currentTarget).get("place")).trim());}}>
+      <input required name="place" aria-label="Place or coordinates" placeholder="Harbor, town or lat, lon" maxLength={150} onChange={()=>{searchId.current++;setMessage("");setPlaces([]);}} />
+      <button disabled={!center}>Find</button>
+    </form>
+    <div role="status">{message}</div>
+    {places.map((p,i)=><button className="match" key={i} onClick={()=>go(p.location.y,p.location.x)}>{p.address}</button>)}
+    {!valid(lat,lon) && !center && bad && <p>Invalid chart coordinates.</p>}
+    <nav aria-label="Chart view">{Object.entries(views).map(([name,z])=>
+      <button key={name} aria-pressed={level===z} onClick={()=>map.current?.setZoom(z,{animate:false})}>{name}</button>)}</nav>
+    <div className="chartFrame">
+      <div ref={target} aria-label="Interactive NOAA chart" />
+      {status && <div className="notice" role="status">{status}
+        {status.startsWith("Chart unavailable") && <button onClick={()=>map.current?.fire("moveend")}>Retry</button>}
+      </div>}
+      <span>NOAA ENC</span>
+    </div>
+    <div className="center"><div>{center === "32.75500, -79.88000" && <strong>{bad ? "Invalid link. " : ""}Example · Charleston Harbor<br/></strong>}{center}</div>
+      <button onClick={share}>Share view</button></div>
+    {link && <label>Chart link · Select to copy<input readOnly value={link} onFocus={e=>e.target.select()} /></label>}
+    <details><summary>Open a chart from ChatGPT</summary>
+      <p>Select the text below and copy it into your conversation and name a place or use the location you just discussed.</p>
+      <blockquote>Give me a clickable Ernest chart link for this place. Verify the approximate center from a reliable source. Replace LAT and LON with signed decimal degrees in {origin}/charts?lat=LAT&amp;lon=LON&amp;view=approach . Use coast, approach or harbor for the view. Ask if the location is ambiguous. Leave chart interpretation to me.</blockquote>
+    </details>
+  </>;
+}

@@ -26,6 +26,7 @@ export function AssetAppHeader({ assetId, assetName, email, assets }: {
           <div className="manage-menu-panel">
             <p>{assetName}</p>
             <Link href={`/assets/${assetId}/guide`}>How to use Ernest</Link>
+            <Link href="/charts">NOAA charts</Link>
             <Link href={`/assets/${assetId}/reviews`}>Updates &amp; reviews</Link>
             <Link href={`/assets/${assetId}`}>Boat settings</Link>
             <a href={`/assets/${assetId}/export`}>Download backup</a>
