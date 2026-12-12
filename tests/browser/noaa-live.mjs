@@ -25,3 +25,21 @@ async function check(zoom, width, height) {
   throw Error("No usable Charleston image at zoom " + zoom);
 }
 await Promise.all([check(9,800,450),check(12,352,463),check(14,1920,1000)]);
+
+// Compare rendered pixels, not file metadata. A different picture confirms a
+// response to the setting, not the meaning of individual labels or clearances.
+const half = Math.PI * radius / (256 * 2 ** 15);
+const box = [x-800*half,y-600*half,x+800*half,y+600*half];
+for (const paper of [false,true]) {
+  const [feet, meters] = await Promise.all(["ft","m"].map(async unit => {
+    const res = await fetch(chartUrl(box,800,600,paper,unit), {signal:AbortSignal.timeout(15000)});
+    if (!res.ok) throw Error(String(res.status));
+    const image = sharp(Buffer.from(await res.arrayBuffer()));
+    const meta = await image.metadata();
+    if (meta.width !== 800 || meta.height !== 600 || meta.format !== "png") throw Error("Unexpected chart");
+    return image.flatten().greyscale().raw().toBuffer();
+  }));
+  let differences = 0;
+  for (let i=0;i<feet.length;i++) if (Math.abs(feet[i]-meters[i]) > 20) differences++;
+  if (differences < 100) throw Error("Depth unit comparison inconclusive");
+}

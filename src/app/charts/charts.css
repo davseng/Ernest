@@ -33,3 +33,12 @@ body:has(.chartPanel.expanded) {overflow:hidden}
   .expandChart span {display:none}
   .chartPanel nav button {font-size:.89rem}
 }
+.chartUnits {display:flex;justify-content:center;align-items:center;gap:4px 16px;flex-wrap:wrap;font-size:13px;padding:4px 0}
+.chartUnits strong {color:#81490a}
+.chartReview .chartUnits button {font-size:13px;min-height:40px;padding:4px 9px}
+.chartReview output {display:block;font-weight:bold;margin-top:8px}
+@media(max-width:610px) {
+  .chartUnits {gap:2px 8px;font-size:12px}
+  .chartUnits strong {width:100%;text-align:center}
+  .chartReview .chartUnits button {font-size:12px}
+}

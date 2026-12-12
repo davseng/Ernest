@@ -33,6 +33,9 @@ export default function Chart() {
   const map = useRef<Map | null>(null);
   const [center, setCenter] = useState("");
   const [level, setLevel] = useState(zoom as number);
+  const depth = useRef<"ft" | "m">("ft");
+  const [displayDepth, setDisplayDepth] = useState<"ft" | "m">("ft");
+  const [meters, setMeters] = useState("");
   const [source, setSource] = useState("");
   const [status, setStatus] = useState("");
   const [message, setMessage] = useState("");
@@ -106,9 +109,10 @@ export default function Chart() {
         const unit = 10 ** Math.floor(Math.log10(span));
         const nm = Number(((span >= unit*5 ? 5 : span >= unit*2 ? 2 : 1) * unit).toPrecision(2));
         setScale({nm, width: Math.round(120 * nm / span)});
+        const requested = depth.current;
         const bbox = [sw.x,sw.y,ne.x,ne.y];
         function load(paper: boolean, cors = true) {
-          const url = chartUrl(bbox, size.x, size.y, paper);
+          const url = chartUrl(bbox, size.x, size.y, paper, requested);
           function fail() {
             if (generation !== id) return;
             clearTimeout(timer);
@@ -120,6 +124,8 @@ export default function Chart() {
             }
           }
           const image = L.imageOverlay(url, bounds, { crossOrigin: cors ? "anonymous" : false, alt:"NOAA electronic navigational chart" });
+          // Keep an incoming chart hidden until its unit label is ready.
+          image.setOpacity(0);
           layer = image;
           image.once("load", () => {
             if (generation !== id || image !== layer) return;
@@ -129,12 +135,14 @@ export default function Chart() {
               fail();
               return;
             }
+            setDisplayDepth(requested);
             setSource(paper ? "NOAA Chart Display" : "NOAA ENC");
             setStatus("");
+            image.setOpacity(1);
           });
           image.once("error", () => {
             if (image !== layer || generation !== id) return;
-            // Some WMS hosts permit display but disallow canvas access.
+            // Some chart hosts permit display but disallow canvas access.
             if (!cors) return fail();
             clearTimeout(timer);
             image.remove();
@@ -229,11 +237,25 @@ export default function Chart() {
       {!status && source && <span>{source}</span>}
       {!status && scale.nm > 0 && <div className="nauticalScale" style={{width:scale.width}}>{scale.nm} NM</div>}
     </div>
+    <div className="chartUnits">
+      <span>Distance <b>NM</b></span>
+      <button disabled={!!status || !source} onClick={() => {
+        depth.current = displayDepth === "ft" ? "m" : "ft";
+        map.current?.fire("moveend");
+      }}>{status || !source ? "Depths —" : "Depths requested in " + displayDepth + " · Compare " + (displayDepth === "ft" ? "m" : "ft")}</button>
+      <strong>Bridge units unverified</strong>
+    </div>
     {expanded && <div className="reviewStrip"><span>{center}</span><span>Not for navigation</span></div>}
     </div>
     <div className="center"><div>{center === "32.75500, -79.88000" && <strong>{bad ? "Invalid link. " : ""}Example · Charleston Harbor<br/></strong>}{center}</div>
       <button onClick={share}>Share view</button></div>
     {link && <label>Chart link · Select to copy<input readOnly value={link} onFocus={e=>e.target.select()} /></label>}
+    <details><summary>Check chart units and convert meters to feet</summary>
+      <p>NM means nautical miles. Each visit starts with a request for depths in feet. Compare the same soundings in meters at the same zoom. Chart labels are part of NOAA’s image. If the values do not change as expected, treat the units as unknown.</p>
+      <p>Check the specific bridge span, opening position, units and vertical datum in the Coast Pilot and current chart notes. Charted clearance varies with water level. Only enter values independently confirmed in meters.</p>
+      <label>Confirmed meters <input type="number" min="0" step="any" inputMode="decimal" value={meters} onChange={e=>setMeters(e.target.value)} /></label>
+      <output>{meters && Number.isFinite(Number(meters)) && Number(meters) >= 0 ? (Number(meters)/0.3048).toFixed(2) + " ft (rounded)" : ""}</output>
+    </details>
     <details><summary>Open a chart from ChatGPT</summary>
       <p>Select the text below and copy it into your conversation and name a place or use the location you just discussed.</p>
       <blockquote>Give me a clickable Ernest chart link for this place. Verify the approximate center from a reliable source. Replace LAT and LON with signed decimal degrees in {origin}/charts?lat=LAT&amp;lon=LON&amp;view=approach . Use coast, approach or harbor for the view. Ask if the location is ambiguous. Leave chart interpretation to me.</blockquote>

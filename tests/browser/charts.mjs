@@ -11,17 +11,19 @@ try {
   const errors = [];
   page.on("pageerror", e=>errors.push(e.message));
   const widths = [];
+  let expected = 2;
   let offline = false;
   await page.route("https://gis.charttools.noaa.gov/**", route=>{
     const url = new URL(route.request().url());
     const q = url.searchParams;
-    assert.ok(url.pathname.endsWith("/MaritimeChartService/WMSServer"));
-    assert.equal(q.get("REQUEST"),"GetMap");
-    assert.equal(q.get("CRS"),"EPSG:3857");
-    const bbox = q.get("BBOX").split(",").map(Number);
+    assert.ok(url.pathname.endsWith("/MaritimeChartService/MapServer/export"));
+    assert.equal(q.get("bboxSR"),"3857");
+    assert.deepEqual(JSON.parse(q.get("display_params")).ECDISParameters.DynamicParameters.Parameter,[{name:"DisplayDepthUnits",value:expected}]);
+    const [width,height] = q.get("size").split(",");
+    const bbox = q.get("bbox").split(",").map(Number);
     widths.push(bbox[2]-bbox[0]);
     const detail = url.pathname.includes("ENCOnline") ? "" : '<rect width="50%" height="100%" fill="teal"/>';
-    return offline ? route.abort() : route.fulfill({headers:{"Access-Control-Allow-Origin":"*"},contentType:"image/svg+xml",body:`<svg xmlns="http://www.w3.org/2000/svg" width="${q.get("WIDTH")}" height="${q.get("HEIGHT")}">${detail}</svg>`});
+    return offline ? route.abort() : route.fulfill({headers:{"Access-Control-Allow-Origin":"*"},contentType:"image/svg+xml",body:`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">${detail}</svg>`});
   });
   await page.route("https://geocode.arcgis.com/**",route=>route.fulfill({json:{candidates:[
     {address:"Test harbor",location:{x:-76,y:38}},
@@ -30,6 +32,17 @@ try {
   await page.goto("http://127.0.0.1:3146/charts?lat=35&lon=-75&view=coast");
   await page.getByText("35.00000, -75.00000").waitFor();
   const ready = () => page.locator(".chartFrame").getByText("NOAA Chart Display").waitFor();
+  await ready();
+  await page.getByText("Bridge units unverified").waitFor();
+  await page.getByText(/Check chart units/).click();
+  await page.getByLabel("Confirmed meters").fill("3.048");
+  await page.getByText("10.00 ft (rounded)").waitFor();
+  await page.getByText(/Check chart units/).click();
+  expected = 1;
+  await page.getByText("Depths requested in ft · Compare m").click();
+  await page.getByText("Depths requested in m · Compare ft").waitFor();
+  expected = 2;
+  await page.getByText("Depths requested in m · Compare ft").click();
   await ready();
   const coast = widths.at(-1);
   await page.getByRole("button",{name:/^harbor$/i}).click();
@@ -41,7 +54,7 @@ try {
   await page.evaluate(()=>Object.defineProperty(document,"fullscreenEnabled",{value:false,configurable:true}));
   await full.click();
   await exit.waitFor();
-  await page.waitForFunction(()=>document.querySelector(".leaflet-container").clientHeight > 700);
+  await page.waitForFunction(()=>document.querySelector(".leaflet-container").clientHeight > 620);
   await page.setViewportSize({width:812,height:375});
   await page.waitForFunction(()=>document.querySelector(".leaflet-container").clientWidth > 800);
   await ready();
