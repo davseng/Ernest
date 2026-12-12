@@ -42,13 +42,19 @@ export default async function Guide({ params }: { params: Promise<{ id: string }
       </section>
 
       <section>
-        <h2>Find or add a manual here</h2>
-        <p>Search by title or filename to open the original. After uploading a PDF, select <strong>Review and process</strong> to make its text searchable on this site.</p>
-        <p>With Ernest Library connected in ChatGPT, ask Ernest to find the manual and cite the PDF page. For a diagram, ask to inspect the page image. If the connection is unavailable, attach the relevant page in chat.</p>
+        <h2>Upload once, then ask Ernest</h2>
+        <p>With <strong>Far Better Manuals</strong> enabled in ChatGPT, Ernest can search the live library, inspect diagrams and cite the original PDF page.</p>
+        <ol>
+          <li>Choose <strong>Upload PDF</strong>, select your manual and tap <strong>Upload PDFs</strong>.</li>
+          <li>Choose <strong>Review and process</strong> beside the saved file, then <strong>Extract text</strong>. Check for <strong>Text indexed</strong>.</li>
+          <li>Ask your question in ChatGPT. You can leave the PDF on this site.</li>
+        </ol>
+        <blockquote>“What does the AIS700 manual say about the GPS antenna? Check the diagram and give me the page number.”</blockquote>
+        <p>Search Documents by title or filename to open the original. If ChatGPT can’t reach the library, open Far Better Manuals and choose <strong>Test connection</strong>.</p>
         <div className="task-tabs">
           <Link href={`${base}/documents`}>Find a document</Link>
           <Link href={`${base}/documents?view=upload`}>Upload PDF</Link>
-          <a href="/library-key" target="_blank" rel="noreferrer">Set up Ernest Library</a>
+          <a href="https://far-better-manuals.olivetrillium3.chatgpt.site/" target="_blank" rel="noreferrer">Far Better Manuals</a>
         </div>
       </section>
 
