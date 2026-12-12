@@ -98,6 +98,9 @@ test("guide scopes action links to the authenticated boat and rejects missing re
     assert.ok(html.includes("/assets/boat/" + path));
   }
   assert.match(html, /chatgpt\.com/);
+  assert.ok(html.includes("https://far-better-manuals.olivetrillium3.chatgpt.site/"));
+  assert.match(html, /Extract text/);
+  assert.doesNotMatch(html, /library-key/);
   assert.match(html, /sail\/manage/);
   await assert.rejects(Guide({params: Promise.resolve({id:"other"})}), /missing boat/);
 });

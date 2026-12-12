@@ -1,6 +1,6 @@
 # Ernest Library
 
-The private plugin in plugins/ernest-library uses Streamable HTTP POST at
+The private Far Better Manuals app uses Streamable HTTP POST at
 https://ernest.sailfarbetter.com/api/library/mcp. It lists and reads documents
 for the server-configured Sail project owner and vessel only. No migration,
 copy of the library, embeddings job or trip authorization changes are needed.
@@ -13,8 +13,7 @@ copy of the library, embeddings job or trip authorization changes are needed.
    identify the intended owner and boat. Set ERNEST_LIBRARY_KEY_SHA256 to
    the generated digest for Production only. Redeploy the current main release.
    For isolated testing use a different pair on the fixed preview branch only.
-3. Install Ernest Library in ChatGPT. Enter only the raw key in the API key
-   prompt. Never paste the key, session data or storage links in chat.
+3. Open [Far Better Manuals](https://far-better-manuals.olivetrillium3.chatgpt.site/). Enter the private key and choose **Verify and connect**. Never paste the key, session data or storage links in chat.
 4. Ask for a known manual, a short quotation with a physical PDF page, then
    an image check of a known diagram. Compare to the signed-in original.
    Confirm a newly processed document is searchable. Until this passes, live

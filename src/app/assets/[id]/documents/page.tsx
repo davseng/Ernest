@@ -57,7 +57,7 @@ export default async function DocumentsPage({ params, searchParams }: {
             <button className="primary-button" type="submit">Find</button>
           </form>}
         {term && <p>{documents.length} matches · <Link href={`/assets/${id}/documents`}>Clear search</Link></p>}
-        <p className="muted">Originals are private. Processing makes text searchable on this site. Access in ChatGPT is unconfirmed.</p>
+        <p className="muted">After uploading, choose Review and process, then Extract text. Once indexed, the manual is searchable in ChatGPT with Far Better Manuals enabled.</p>
         {query.saved === "deleted" ? <p className="write-result success">✓ Document deleted. The vault and search index have been updated.</p> : null}
 
         {upload && <details className="editor-card"><summary>Import from Google Drive or a web link</summary>
