@@ -33,6 +33,7 @@ export default function Chart() {
   const map = useRef<Map | null>(null);
   const [center, setCenter] = useState("");
   const [level, setLevel] = useState(zoom as number);
+  const retry = useRef(0);
   const depth = useRef<"ft" | "m">("ft");
   const [displayDepth, setDisplayDepth] = useState<"ft" | "m">("ft");
   const [meters, setMeters] = useState("");
@@ -111,8 +112,10 @@ export default function Chart() {
         setScale({nm, width: Math.round(120 * nm / span)});
         const requested = depth.current;
         const bbox = [sw.x,sw.y,ne.x,ne.y];
+        const refresh = retry.current ? "&_retry=" + retry.current : "";
+        retry.current = 0;
         function load(cors = true) {
-          const url = chartUrl(bbox, size.x, size.y, requested);
+          const url = chartUrl(bbox, size.x, size.y, requested) + refresh;
           function fail() {
             if (generation !== id) return;
             clearTimeout(timer);
@@ -229,7 +232,7 @@ export default function Chart() {
     <div className="chartFrame">
       <div ref={target} aria-label="Interactive NOAA chart" />
       {status && <div className="notice" role="status">{status}
-        {status.startsWith("Chart unavailable") && <button onClick={()=>map.current?.fire("moveend")}>Retry</button>}
+        {status.startsWith("Chart unavailable") && <button onClick={()=>{ retry.current = Date.now(); map.current?.fire("moveend"); }}>Retry</button>}
       </div>}
       {!status && source && <span>{source}</span>}
       {!status && scale.nm > 0 && <div className="nauticalScale" style={{width:scale.width}}>{scale.nm} NM</div>}
