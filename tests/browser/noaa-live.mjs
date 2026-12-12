@@ -8,21 +8,16 @@ const y = radius * Math.asinh(Math.tan(32.755 * Math.PI / 180));
 async function check(zoom, width, height) {
   const halfPixel = Math.PI * radius / (256 * 2 ** zoom);
   const dx = width * halfPixel, dy = height * halfPixel;
-  for (const paper of [true]) {
-    try {
-      const url = chartUrl([x-dx,y-dy,x+dx,y+dy],width,height,paper);
-      const response = await fetch(url,{signal:AbortSignal.timeout(12000)});
-      if (!response.ok) throw Error(String(response.status));
-      const image = sharp(Buffer.from(await response.arrayBuffer()));
-      const meta = await image.metadata();
-      if (meta.width !== width || meta.height !== height || meta.format !== "png") throw Error("Unexpected image");
-      const pixels = await image.flatten().greyscale().raw().toBuffer();
-      if (new Set(pixels).size < 24) throw Error("Insufficient image variation");
-      console.log("NOAA image received",zoom,width,height,paper);
-      return;
-    } catch (error) { console.warn(String(error)); }
-  }
-  throw Error("No usable Charleston image at zoom " + zoom);
+  const url = chartUrl([x-dx,y-dy,x+dx,y+dy],width,height);
+  const response = await fetch(url,{signal:AbortSignal.timeout(12000)});
+  if (!response.ok) throw Error(String(response.status));
+  const image = sharp(Buffer.from(await response.arrayBuffer()));
+  const meta = await image.metadata();
+  if (meta.width !== width || meta.height !== height || meta.format !== "png") throw Error("Unexpected image");
+  const pixels = await image.flatten().greyscale().raw().toBuffer();
+  if (new Set(pixels).size < 24) throw Error("Insufficient image variation");
+  console.log("NOAA image received",zoom,width,height);
+  return;
 }
 await Promise.all([check(9,800,450),check(12,352,463),check(14,1920,1000)]);
 
@@ -30,9 +25,9 @@ await Promise.all([check(9,800,450),check(12,352,463),check(14,1920,1000)]);
 // response to the setting, not the meaning of individual labels or clearances.
 const half = Math.PI * radius / (256 * 2 ** 15);
 const box = [x-800*half,y-600*half,x+800*half,y+600*half];
-for (const paper of [true]) {
+{
   const [feet, meters] = await Promise.all(["ft","m"].map(async unit => {
-    const res = await fetch(chartUrl(box,800,600,paper,unit), {signal:AbortSignal.timeout(15000)});
+    const res = await fetch(chartUrl(box,800,600,unit), {signal:AbortSignal.timeout(15000)});
     if (!res.ok) throw Error(String(res.status));
     const image = sharp(Buffer.from(await res.arrayBuffer()));
     const meta = await image.metadata();

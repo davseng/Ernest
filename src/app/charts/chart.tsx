@@ -111,17 +111,14 @@ export default function Chart() {
         setScale({nm, width: Math.round(120 * nm / span)});
         const requested = depth.current;
         const bbox = [sw.x,sw.y,ne.x,ne.y];
-        function load(paper: boolean, cors = true) {
-          const url = chartUrl(bbox, size.x, size.y, paper, requested);
+        function load(cors = true) {
+          const url = chartUrl(bbox, size.x, size.y, requested);
           function fail() {
             if (generation !== id) return;
             clearTimeout(timer);
             layer?.remove();
-            if (!paper) load(true);
-            else {
-              generation++;
-              setStatus("Chart unavailable. Try again or open NOAA ENC Online below.");
-            }
+            generation++;
+            setStatus("Chart unavailable. Try again or open NOAA ENC Online below.");
           }
           const image = L.imageOverlay(url, bounds, { crossOrigin: cors ? "anonymous" : false, alt:"NOAA electronic navigational chart" });
           // Keep an incoming chart hidden until its unit label is ready.
@@ -136,7 +133,7 @@ export default function Chart() {
               return;
             }
             setDisplayDepth(requested);
-            setSource(paper ? "NOAA Chart Display" : "NOAA ENC");
+            setSource("NOAA Chart Display");
             setStatus("");
             image.setOpacity(1);
           });
@@ -146,12 +143,12 @@ export default function Chart() {
             if (!cors) return fail();
             clearTimeout(timer);
             image.remove();
-            load(paper, false);
+            load(false);
           });
           timer = setTimeout(fail, 10000);
           image.addTo(m);
         }
-        load(false);
+        load();
       }
       m.on("moveend", draw);
       const observer = new ResizeObserver(() => {

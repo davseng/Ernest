@@ -13,16 +13,17 @@ try {
   const widths = [];
   let expected = 2;
   let offline = false;
+  let empty = false;
   await page.route("https://gis.charttools.noaa.gov/**", route=>{
     const url = new URL(route.request().url());
     const q = url.searchParams;
-    assert.ok(url.pathname.endsWith("/MaritimeChartService/MapServer/export"));
+    assert.ok(url.pathname.endsWith("/NOAAChartDisplay/MapServer/exts/MaritimeChartService/MapServer/export"));
     assert.equal(q.get("bboxSR"),"3857");
     assert.deepEqual(JSON.parse(q.get("display_params")).ECDISParameters.DynamicParameters.Parameter,[{name:"DisplayDepthUnits",value:expected}]);
     const [width,height] = q.get("size").split(",");
     const bbox = q.get("bbox").split(",").map(Number);
     widths.push(bbox[2]-bbox[0]);
-    const detail = url.pathname.includes("ENCOnline") ? "" : '<rect width="50%" height="100%" fill="teal"/>';
+    const detail = empty ? "" : '<rect width="50%" height="100%" fill="teal"/>';
     return offline ? route.abort() : route.fulfill({headers:{"Access-Control-Allow-Origin":"*"},contentType:"image/svg+xml",body:`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">${detail}</svg>`});
   });
   await page.route("https://geocode.arcgis.com/**",route=>route.fulfill({json:{candidates:[
@@ -48,7 +49,7 @@ try {
   await page.getByRole("button",{name:/^harbor$/i}).click();
   await ready();
   assert.ok(Math.abs(coast / widths.at(-1) - 32) < 0.01);
-  await page.getByText(/ NM$/).waitFor();
+  await page.getByText(/[0-9] NM$/).waitFor();
   const full = page.getByRole("button",{name:"Full screen",exact:true});
   const exit = page.getByRole("button",{name:"Exit full screen"});
   await page.evaluate(()=>Object.defineProperty(document,"fullscreenEnabled",{value:false,configurable:true}));
@@ -73,6 +74,11 @@ try {
   await page.getByText("Retry").waitFor();
   assert.equal(await page.locator(".leaflet-image-layer").count(),0);
   offline=false;
+  empty=true;
+  await page.getByText("Retry").click();
+  await page.getByText("Retry").waitFor();
+  assert.equal(await page.locator(".leaflet-image-layer").count(),0);
+  empty=false;
   await page.getByText("Retry").click();
   await ready();
   await page.setViewportSize({width:1024,height:768});
