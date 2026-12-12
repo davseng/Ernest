@@ -18,3 +18,18 @@
 .chartReview footer {flex-wrap:wrap;justify-content:flex-start;gap:12px 24px;border-top:1px solid #c9dbda;padding:15px 0}
 .chartReview details {margin-bottom:16px}
 .chartReview blockquote {margin:12px 0;padding:12px;background:white;overflow-wrap:anywhere;user-select:all}
+.chartReview nav .expandChart {display:flex;align-items:center;justify-content:center;gap:8px;flex:0 0 auto;padding:0 12px;color:#00645e;text-transform:none}
+.nauticalScale {position:absolute;bottom:8px;left:10px;z-index:1000;pointer-events:none;box-sizing:border-box;background:#fffffff0;border:2px solid #143943;border-top:none;font:bold 12px/20px system-ui;text-align:center;white-space:nowrap}
+body:has(.chartPanel.expanded) {overflow:hidden}
+.chartReview:has(.expanded)>:not(.chartPanel) {visibility:hidden}
+.chartPanel.expanded {position:fixed;inset:0;z-index:10000;height:100dvh;box-sizing:border-box;display:flex;flex-direction:column;background:#f7faf9;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.chartPanel.expanded nav {margin:6px auto;width:min(98%,840px)}
+.expanded .chartFrame {flex:1;min-height:0;border-radius:0}
+.expanded .chartFrame>div:first-child {height:100%}
+.reviewStrip {display:flex;justify-content:space-between;font:12px/24px system-ui;padding:0 10px}
+@media(max-width:560px){
+  .chartPanel nav {gap:4px}
+  .chartReview nav .expandChart {padding:0;width:44px}
+  .expandChart span {display:none}
+  .chartPanel nav button {font-size:.89rem}
+}

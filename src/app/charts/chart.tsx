@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { chartUrl } from "./noaa.mjs";
 import type { Map } from "leaflet";
 
-const views = { coast: 9, approach: 12, harbor: 15 };
+const views = { coast: 9, approach: 12, harbor: 14 };
 function blank(image: HTMLImageElement) {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 128;
@@ -42,12 +42,42 @@ export default function Chart() {
   const searchId = useRef(0);
   const bad = !valid(lat, lon) && (params.has("lat") || params.has("lon"));
 
+  const panel = useRef<HTMLDivElement>(null);
+  const [expanded, setExpanded] = useState(false);
+  const [scale, setScale] = useState({ nm: 0, width: 0 });
+
+  function toggleScreen() {
+    if (expanded) {
+      if (document.fullscreenElement === panel.current) void document.exitFullscreen();
+      setExpanded(false);
+      return;
+    }
+    setExpanded(true);
+    // iPhone browsers can fill the visible tab even without native fullscreen.
+    if (document.fullscreenEnabled && panel.current?.requestFullscreen) {
+      void panel.current.requestFullscreen().catch(() => {});
+    }
+  }
+
+  useEffect(() => {
+    const sync = () => setExpanded(document.fullscreenElement === panel.current);
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !document.fullscreenElement) setExpanded(false);
+    };
+    document.addEventListener("fullscreenchange", sync);
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("fullscreenchange", sync);
+      document.removeEventListener("keydown", escape);
+    };
+  }, []);
+
   useEffect(() => {
     let stopped = false;
     let cleanup = () => {};
     import("leaflet").then(L => {
       if (stopped || !target.current) return;
-      const m = L.map(target.current, { minZoom: 5, maxZoom: 17, attributionControl: false });
+      const m = L.map(target.current, { minZoom: 5, maxZoom: 17, trackResize: false, attributionControl: false });
       map.current = m;
       setOrigin(window.location.origin);
       m.setView(valid(lat,lon) ? [lat,lon] : [32.755,-79.88], zoom);
@@ -71,6 +101,11 @@ export default function Chart() {
         const sw = L.CRS.EPSG3857.project(bounds.getSouthWest());
         const ne = L.CRS.EPSG3857.project(bounds.getNorthEast());
         const size = m.getSize();
+        const mid = size.y / 2;
+        const span = m.distance(m.containerPointToLatLng([0,mid]), m.containerPointToLatLng([120,mid])) / 1852;
+        const unit = 10 ** Math.floor(Math.log10(span));
+        const nm = Number(((span >= unit*5 ? 5 : span >= unit*2 ? 2 : 1) * unit).toPrecision(2));
+        setScale({nm, width: Math.round(120 * nm / span)});
         const bbox = [sw.x,sw.y,ne.x,ne.y];
         function load(paper: boolean, cors = true) {
           const url = chartUrl(bbox, size.x, size.y, paper);
@@ -114,7 +149,14 @@ export default function Chart() {
       const observer = new ResizeObserver(() => {
         const el = m.getContainer();
         const size = m.getSize();
-        if (el.clientWidth !== size.x || el.clientHeight !== size.y) m.invalidateSize();
+        if (!el.clientWidth || !el.clientHeight || (el.clientWidth === size.x && el.clientHeight === size.y)) return;
+        // Reset the pixel origin to avoid rounding the center on each resize.
+        const center = m.getCenter();
+        const options = { animate: false, reset: true };
+        m.off("moveend", draw);
+        m.invalidateSize({pan:false});
+        m.on("moveend", draw);
+        m.setView(center, m.getZoom(), options);
       });
       observer.observe(target.current);
       draw();
@@ -169,14 +211,25 @@ export default function Chart() {
     <div role="status">{message}</div>
     {places.map((p,i)=><button className="match" key={i} onClick={()=>go(p.location.y,p.location.x)}>{p.address}</button>)}
     {!valid(lat,lon) && !center && bad && <p>Invalid chart coordinates.</p>}
+    <div ref={panel} className={expanded ? "chartPanel expanded" : "chartPanel"}>
     <nav aria-label="Chart view">{Object.entries(views).map(([name,z])=>
-      <button key={name} aria-pressed={level===z} onClick={()=>map.current?.setZoom(z,{animate:false})}>{name}</button>)}</nav>
+      <button key={name} aria-pressed={level===z} onClick={()=>map.current?.setZoom(z,{animate:false})}>{name}</button>)}
+      <button className="expandChart" onClick={toggleScreen} aria-label={expanded ? "Exit full screen" : "Full screen"} title={expanded ? "Exit full screen" : "Full screen"}>
+        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+          <path d={expanded ? "M3 9H9V3 M15 3V9H21 M21 15H15V21 M9 21V15H3" : "M3 9V3H9 M15 3H21V9 M21 15V21H15 M9 21H3V15"}/>
+        </svg>
+        <span>{expanded ? "Exit" : "Full screen"}</span>
+      </button>
+    </nav>
     <div className="chartFrame">
       <div ref={target} aria-label="Interactive NOAA chart" />
       {status && <div className="notice" role="status">{status}
         {status.startsWith("Chart unavailable") && <button onClick={()=>map.current?.fire("moveend")}>Retry</button>}
       </div>}
       {!status && source && <span>{source}</span>}
+      {!status && scale.nm > 0 && <div className="nauticalScale" style={{width:scale.width}}>{scale.nm} NM</div>}
+    </div>
+    {expanded && <div className="reviewStrip"><span>{center}</span><span>Not for navigation</span></div>}
     </div>
     <div className="center"><div>{center === "32.75500, -79.88000" && <strong>{bad ? "Invalid link. " : ""}Example · Charleston Harbor<br/></strong>}{center}</div>
       <button onClick={share}>Share view</button></div>

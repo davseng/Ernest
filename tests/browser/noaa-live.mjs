@@ -24,4 +24,4 @@ async function check(zoom, width, height) {
   }
   throw Error("No usable Charleston image at zoom " + zoom);
 }
-await Promise.all([check(9,800,450),check(12,352,463),check(15,1100,520)]);
+await Promise.all([check(9,800,450),check(12,352,463),check(14,1920,1000)]);
