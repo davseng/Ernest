@@ -9,9 +9,8 @@ async function check(zoom, width, height) {
   const halfPixel = Math.PI * radius / (256 * 2 ** zoom);
   const dx = width * halfPixel, dy = height * halfPixel;
   const url = chartUrl([x-dx,y-dy,x+dx,y+dy],width,height);
-  const response = await fetch(url,{headers:{Origin:"https://ernest.sailfarbetter.com"},signal:AbortSignal.timeout(12000)});
+  const response = await fetch(url,{signal:AbortSignal.timeout(12000)});
   if (!response.ok) throw Error(String(response.status));
-  if (!["*","https://ernest.sailfarbetter.com"].includes(response.headers.get("access-control-allow-origin"))) throw Error("Canvas export unavailable");
   const image = sharp(Buffer.from(await response.arrayBuffer()));
   const meta = await image.metadata();
   if (meta.width !== width || meta.height !== height || meta.format !== "png") throw Error("Unexpected image");

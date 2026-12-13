@@ -7,6 +7,14 @@ const browser = await chromium.launch({
 });
 try {
   const page = await browser.newPage({viewport:{width:375,height:812}});
+  await page.addInitScript(()=>{
+    const draw = CanvasRenderingContext2D.prototype.fillText;
+    window.captions = [];
+    CanvasRenderingContext2D.prototype.fillText = function(...args) {
+      window.captions.push(args[0]);
+      return draw.apply(this,args);
+    };
+  });
   page.setDefaultTimeout(30000);
   const errors = [];
   page.on("pageerror", e=>errors.push(e.message));
@@ -55,15 +63,38 @@ try {
   await search.fill("bridge");
   await drawer.getByText(/181 feet/).waitFor();
   await drawer.getByText("Ask Ernest about this view").click();
-  const prompt = await drawer.getByLabel("Chart context").inputValue();
-  assert.match(prompt,/35.00000, -75.00000/);
-  assert.match(prompt,/Depths requested in m /);
+  const ask = page.getByRole("dialog",{name:"Ask Ernest"});
   await page.context().grantPermissions(["clipboard-write","clipboard-read"]);
-  await drawer.getByRole("button",{name:"Copy context"}).click();
-  await drawer.getByText(/Copied. Paste/).waitFor();
-  assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),prompt);
-  assert.ok(await drawer.evaluate(el=>el.scrollWidth<=el.clientWidth));
-  await drawer.getByRole("button",{name:"Close"}).click();
+  await ask.getByLabel("Your question").fill("Explain the green light");
+  await ask.getByRole("button",{name:"Copy image"}).click();
+  await ask.getByText(/Copied. Paste/).waitFor();
+  const pasted = await page.evaluate(async()=>{
+    const [item] = await navigator.clipboard.read();
+    const bitmap = await createImageBitmap(await item.getType("image/png"));
+    const canvas = document.createElement("canvas");
+    canvas.width = bitmap.width;
+    canvas.height = bitmap.height;
+    const ctx = canvas.getContext("2d");
+    ctx.drawImage(bitmap,0,0);
+    return [bitmap.width,bitmap.height,...ctx.getImageData(20,bitmap.height-10,1,1).data];
+  });
+  const caption = await page.evaluate(()=>window.captions.join(" "));
+  assert.match(caption,/Explain the green light/);
+  assert.match(caption,/35.00000, -75.00000/);
+  assert.match(caption,/Depths requested in m /);
+  assert.equal(pasted[0],720);
+  assert.ok(pasted[1]>920);
+  assert.deepEqual(pasted.slice(2),[0,128,128,255]);
+  assert.ok(await ask.evaluate(el=>el.scrollWidth<=el.clientWidth));
+  await ask.getByRole("button",{name:"Close"}).click();
+  await page.evaluate(()=>{
+    navigator.canShare = ()=>true;
+    navigator.share = async data=>{ window.sharedFile = data.files[0].type; };
+  });
+  await page.getByRole("button",{name:"Ask Ernest",exact:true}).click();
+  await ask.getByText("Share image",{exact:true}).click();
+  assert.equal(await page.evaluate(()=>window.sharedFile),"image/png");
+  await ask.getByRole("button",{name:"Close"}).click();
   expected = 2;
   await page.getByText("Depths requested in m · Compare ft").click();
   await ready();

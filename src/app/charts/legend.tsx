@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { OpenChatGPT } from "@/components/open-chatgpt";
+
 
 const references = [
   ["U.S. Chart No. 1", "https://nauticalcharts.noaa.gov/publications/us-chart-1.html", "NOAA · Symbols, abbreviations and chart conventions"],
@@ -28,37 +28,20 @@ function normalize(value: string) {
   return value.toLowerCase().replace(/[^a-z0-9]/g,"");
 }
 
-export function Legend({ context }: {context: () => string}) {
+export function Legend({ ask }: {ask?: () => void}) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const field = useRef<HTMLTextAreaElement>(null);
   const [filter,setFilter] = useState("");
-  const [prompt,setPrompt] = useState("");
-  const [feedback,setFeedback] = useState("");
   const query = normalize(filter);
   const matches = topics.filter(row => normalize(row.join(" ")).includes(query));
 
   function resetPanels() {
     dialog.current?.querySelectorAll("details[open]").forEach(el=>el.removeAttribute("open"));
-    if (field.current) field.current.scrollTop = 0;
-  }
-
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(prompt);
-      setFeedback("Copied. Paste into ChatGPT and add your question.");
-    } catch {
-      field.current?.focus();
-      field.current?.select();
-      setFeedback("Select the text and choose Copy.");
-    }
   }
 
   return <>
     <button className="legendTrigger" aria-haspopup="dialog" onClick={()=>{
       resetPanels();
       setFilter("");
-      setPrompt(context());
-      setFeedback("");
       dialog.current?.showModal();
     }}>Legend</button>
     <dialog className="chartLegend" ref={dialog} aria-labelledby="legendTitle">
@@ -68,13 +51,7 @@ export function Legend({ context }: {context: () => string}) {
       </div>
       <div className="legendBody">
         <input type="search" aria-label="Search chart symbols" placeholder="Try Fl G 4s, bridge or dotted" value={filter} onChange={e=>{resetPanels(); setFilter(e.target.value);}} />
-        <details className="legendAction">
-          <summary>Ask Ernest about this view</summary>
-          <p>Copy this into ChatGPT. Attach a screenshot for a specific symbol. The text includes location and scale only when a chart is loaded. No image is sent automatically.</p>
-          <textarea aria-label="Chart context" ref={field} readOnly value={prompt} onFocus={e=>e.currentTarget.select()} />
-          <button onClick={copy}>Copy context</button> <OpenChatGPT />
-          <div role="status">{feedback}</div>
-        </details>
+        <button disabled={!ask} onClick={()=>{dialog.current?.close(); ask?.();}}>Ask Ernest about this view</button>
         <details className="legendAction">
           <summary>Official reference library</summary>
           <p>Open the publisher’s site to check the current edition and corrections.</p>

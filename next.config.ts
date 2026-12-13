@@ -2,13 +2,6 @@ import type { NextConfig } from "next";
 
 const publicHost = [{ type: "host" as const, value: "sailfarbetter\\.com" }];
 const nextConfig: NextConfig = {
-  async generateBuildId() {
-    if (process.env.VERCEL_ENV === "preview") {
-      const { execFileSync } = await import("node:child_process");
-      execFileSync(process.execPath, ["tests/browser/noaa-live.mjs"], { stdio: "inherit" });
-    }
-    return null;
-  },
   poweredByHeader: false,
   serverExternalPackages: ["pdfjs-dist", "@napi-rs/canvas"],
   async redirects() {

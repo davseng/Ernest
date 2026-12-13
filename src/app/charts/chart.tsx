@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
+import { Ask, type Snapshot } from "./ask";
 import { Legend } from "./legend";
 import { chartUrl } from "./noaa.mjs";
 import type { Map } from "leaflet";
@@ -38,6 +39,7 @@ export default function Chart() {
   const depth = useRef<"ft" | "m">("ft");
   const [displayDepth, setDisplayDepth] = useState<"ft" | "m">("ft");
   const [meters, setMeters] = useState("");
+  const [snapshot,setSnapshot] = useState<Snapshot>();
   const [source, setSource] = useState("");
   const [status, setStatus] = useState("");
   const [message, setMessage] = useState("");
@@ -202,16 +204,18 @@ export default function Chart() {
       if (id === searchId.current) setMessage("Place search unavailable. Enter decimal coordinates instead.");
     }
   }
-  function chartContext() {
-    const question = "Help me read a NOAA chart. Explain only the symbol or label I ask about. Cite U.S. Chart No. 1 by section and distinguish visible details from assumptions. Ask for an image if needed.";
+  function ask() {
     const m = map.current;
-    if (!m || status || !source) return question;
+    const image = target.current?.querySelector<HTMLImageElement>(".leaflet-image-layer");
+    if (!m || status || !source || !image?.naturalWidth) return;
     const bounds = m.getBounds();
     const corners = [bounds.getWest(), bounds.getSouth(), bounds.getEast(), bounds.getNorth()].map(n=>n.toFixed(5));
-    return [question, source + " · Center " + center + " (latitude, longitude) · Zoom " + level,
+    const context = [
+      "Center " + center + " (latitude, longitude) · Zoom " + level,
       "Bounds (west, south, east, north) " + corners.join(", "),
-      "Distance NM · Depths requested in " + displayDepth + " · Verify bridge units separately.",
-      "This is chart context only. No image is included in this text."].join("\n");
+      "Distance NM · Depths requested in " + displayDepth + " · Verify bridge units separately."
+    ].join(" · ");
+    setSnapshot({image,context});
   }
   function share() {
     const c = map.current?.getCenter().wrap();
@@ -243,7 +247,11 @@ export default function Chart() {
     </nav>
     <div className="chartFrame">
       <div ref={target} aria-label="Interactive NOAA chart" />
-      <Legend context={chartContext} />
+      <div className="chartActions">
+        <Legend ask={status || !source ? undefined : ask} />
+        <button disabled={!!status || !source} onClick={ask} aria-haspopup="dialog">Ask Ernest</button>
+      </div>
+      {snapshot && <Ask snapshot={snapshot} close={()=>setSnapshot(undefined)} />}
       {status && <div className="notice" role="status">{status}
         {status.startsWith("Chart unavailable") && <button onClick={()=>{ retry.current = Date.now(); map.current?.fire("moveend"); }}>Retry</button>}
       </div>}

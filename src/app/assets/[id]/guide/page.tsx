@@ -33,7 +33,7 @@ export default async function Guide({ params }: { params: Promise<{ id: string }
 
       <section>
         <h2>Review NOAA charts</h2>
-        <p>Search for a place or open a chart link from ChatGPT. Switch between Coast, Approach and Harbor to explore the area yourself. Keep Garmin primary for planning and navigation.</p>
+        <p>Choose Coast, Approach or Harbor. Tap Legend for symbols or Ask Ernest to put the chart, coordinates and your question in one image. Share it to ChatGPT or copy and paste once. Keep Garmin primary for planning and navigation.</p>
         <div className="task-tabs"><Link href="/charts">NOAA charts and ChatGPT instructions</Link></div>
       </section>
       <section>
