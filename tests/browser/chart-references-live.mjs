@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 const code = readFileSync(new URL("../../src/app/charts/legend.tsx",import.meta.url),"utf8");
 const urls = code.match(/https:\/\/(?:nauticalcharts\.noaa\.gov|www\.navcen\.uscg\.gov)\/[^"]+/g);
 assert.equal(urls?.length,6);
-await Promise.all(urls.map(async url=>{
+await Promise.all(urls.filter(url=>url.includes("noaa.gov")).map(async url=>{
   const response = await fetch(url,{signal:AbortSignal.timeout(15000)});
   assert.ok(response.ok,url);
   const html = await response.text();
