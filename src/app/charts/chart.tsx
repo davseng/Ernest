@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
+import { Legend } from "./legend";
 import { chartUrl } from "./noaa.mjs";
 import type { Map } from "leaflet";
 
@@ -66,7 +67,7 @@ export default function Chart() {
   useEffect(() => {
     const sync = () => setExpanded(document.fullscreenElement === panel.current);
     const escape = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !document.fullscreenElement) setExpanded(false);
+      if (event.key === "Escape" && !document.fullscreenElement && !panel.current?.querySelector("dialog[open]")) setExpanded(false);
     };
     document.addEventListener("fullscreenchange", sync);
     document.addEventListener("keydown", escape);
@@ -201,6 +202,17 @@ export default function Chart() {
       if (id === searchId.current) setMessage("Place search unavailable. Enter decimal coordinates instead.");
     }
   }
+  function chartContext() {
+    const question = "Help me read a NOAA chart. Explain only the symbol or label I ask about. Cite U.S. Chart No. 1 by section and distinguish visible details from assumptions. Ask for an image if needed.";
+    const m = map.current;
+    if (!m || status || !source) return question;
+    const bounds = m.getBounds();
+    const corners = [bounds.getWest(), bounds.getSouth(), bounds.getEast(), bounds.getNorth()].map(n=>n.toFixed(5));
+    return [question, source + " · Center " + center + " (latitude, longitude) · Zoom " + level,
+      "Bounds (west, south, east, north) " + corners.join(", "),
+      "Distance NM · Depths requested in " + displayDepth + " · Verify bridge units separately.",
+      "This is chart context only. No image is included in this text."].join("\n");
+  }
   function share() {
     const c = map.current?.getCenter().wrap();
     if (!c) return;
@@ -231,6 +243,7 @@ export default function Chart() {
     </nav>
     <div className="chartFrame">
       <div ref={target} aria-label="Interactive NOAA chart" />
+      <Legend context={chartContext} />
       {status && <div className="notice" role="status">{status}
         {status.startsWith("Chart unavailable") && <button onClick={()=>{ retry.current = Date.now(); map.current?.fire("moveend"); }}>Retry</button>}
       </div>}
