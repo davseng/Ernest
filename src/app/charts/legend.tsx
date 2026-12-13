@@ -79,6 +79,7 @@ export function Legend({ context }: {context: () => string}) {
           <summary>Official reference library</summary>
           <p>Open the publisher’s site to check the current edition and corrections.</p>
           {references.map(([name,url,note])=><p key={name}><a href={url} target="_blank" rel="noreferrer">{name} ↗</a><br/><small>{note}</small></p>)}
+          <p>If a Coast Guard link fails, search by publication name at <a href="https://www.navcen.uscg.gov/" target="_blank" rel="noreferrer">USCG Navigation Center ↗</a>.</p>
         </details>
         <p>Examples for review. Section letters refer to U.S. Chart No. 1.</p>
         {!matches.length && <p>No match. Try one word or check <a href={references[0][1]} target="_blank" rel="noreferrer">Chart No. 1 ↗</a>.</p>}

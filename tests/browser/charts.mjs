@@ -46,7 +46,7 @@ try {
   const drawer = page.getByRole("dialog",{name:"Chart legend"});
   await legend.click();
   await drawer.getByText("Official reference library").click();
-  assert.equal(await drawer.locator("details[open] a").count(),6);
+  assert.equal(await drawer.locator("details[open] a").count(),7);
   const search = drawer.getByLabel("Search chart symbols");
   await search.fill("Fl G 4s");
   await drawer.getByText(/A flashing green/).waitFor();
