@@ -58,6 +58,10 @@ try {
   const prompt = await drawer.getByLabel("Chart context").inputValue();
   assert.match(prompt,/35.00000, -75.00000/);
   assert.match(prompt,/Depths requested in m /);
+  await page.context().grantPermissions(["clipboard-write","clipboard-read"]);
+  await drawer.getByRole("button",{name:"Copy context"}).click();
+  await drawer.getByText(/Copied. Paste/).waitFor();
+  assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),prompt);
   assert.ok(await drawer.evaluate(el=>el.scrollWidth<=el.clientWidth));
   await drawer.getByRole("button",{name:"Close"}).click();
   expected = 2;

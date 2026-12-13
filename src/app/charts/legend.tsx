@@ -37,6 +37,11 @@ export function Legend({ context }: {context: () => string}) {
   const query = normalize(filter);
   const matches = topics.filter(row => normalize(row.join(" ")).includes(query));
 
+  function resetPanels() {
+    dialog.current?.querySelectorAll("details[open]").forEach(el=>el.removeAttribute("open"));
+    if (field.current) field.current.scrollTop = 0;
+  }
+
   async function copy() {
     try {
       await navigator.clipboard.writeText(prompt);
@@ -50,6 +55,8 @@ export function Legend({ context }: {context: () => string}) {
 
   return <>
     <button className="legendTrigger" aria-haspopup="dialog" onClick={()=>{
+      resetPanels();
+      setFilter("");
       setPrompt(context());
       setFeedback("");
       dialog.current?.showModal();
@@ -60,7 +67,7 @@ export function Legend({ context }: {context: () => string}) {
         <button onClick={()=>dialog.current?.close()}>Close</button>
       </div>
       <div className="legendBody">
-        <input type="search" aria-label="Search chart symbols" placeholder="Try Fl G 4s, bridge or dotted" value={filter} onChange={e=>setFilter(e.target.value)} />
+        <input type="search" aria-label="Search chart symbols" placeholder="Try Fl G 4s, bridge or dotted" value={filter} onChange={e=>{resetPanels(); setFilter(e.target.value);}} />
         <details className="legendAction">
           <summary>Ask Ernest about this view</summary>
           <p>Copy this into ChatGPT. Attach a screenshot for a specific symbol. The text includes location and scale only when a chart is loaded. No image is sent automatically.</p>
@@ -76,7 +83,7 @@ export function Legend({ context }: {context: () => string}) {
         <p>Examples for review. Section letters refer to U.S. Chart No. 1.</p>
         {!matches.length && <p>No match. Try one word or check <a href={references[0][1]} target="_blank" rel="noreferrer">Chart No. 1 ↗</a>.</p>}
         {matches.map(([title,section,example,description])=>
-          <details key={title + query} open={query ? true : undefined}>
+          <details key={title + filter} open={query ? true : undefined}>
             <summary>{title}</summary>
             <b>{example}</b>
             <p>{description}</p>
